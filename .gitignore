@@ -1,0 +1,30 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime data (uploads, jobs, database)
+data/
+*.db
+*.sqlite3
+
+# Generated test samples (rebuilt by scripts/build_testdata.py)
+testdata/risky/generated/
+
+# Evaluation output
+docs/eval_results.local.md
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

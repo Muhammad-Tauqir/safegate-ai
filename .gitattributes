@@ -1,0 +1,11 @@
+# Keep LF endings so shell scripts and Dockerfiles work in Linux containers
+* text=auto eol=lf
+
+*.docx binary
+*.docm binary
+*.xlsx binary
+*.xlsm binary
+*.pdf binary
+*.zip binary
+*.png binary
+*.jpg binary
