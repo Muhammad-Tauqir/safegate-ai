@@ -1,0 +1,51 @@
+# SafeGate AI
+
+An agentic security gateway for files, links and messages. Forward anything suspicious and get an explained verdict in Urdu or English, plus a cleaned copy of the file.
+
+> Pak Angels GenAI & Agentic AI Training, Cohort 12 Mid-Term Hackathon (18–20 Dec 2026)
+
+**Status:** scaffolding only. The build starts Fri 18 Dec 2026, 8:00 PM PKT.
+
+## Documents
+
+- [prd.md](prd.md): Product Requirements Document (goals, scope, budget, timeline)
+- [specs.md](specs.md): full technical specification (the source of truth for the build)
+
+## Repository layout
+
+```
+app/          FastAPI service: API, orchestrator, scoring, explainer, link/message analysis, WhatsApp
+  redteam/    Red Team runner, sample generators, Red Agent, Rule Agent
+  static/     Web UI (upload, result, scoreboard)
+sandbox/      Runs with NO network: file analyzers, disarm engine
+  analyzers/  filetype, YARA, office, pdf, hidden text, prompt injection
+  rules/      base/ (hand-written YARA) and learned/ (added by the Rule Agent)
+testdata/     risky/ (harmless risky-looking samples) and clean/ (normal files)
+scripts/      test data builder, evaluation, cleanup
+docs/         architecture diagram, submission description, screenshots
+```
+
+## Setup
+
+To be completed during the build. The goal is one command:
+
+```bash
+cp .env.example .env   # fill in the keys
+docker compose up -d
+```
+
+## Team
+
+| Role | Member |
+|---|---|
+| R1 Team Leader + Backend | TBD |
+| R2 Scanning + Disarm | TBD |
+| R3 AI Agents | TBD |
+| R4 Frontend + WhatsApp | TBD |
+| R5 Docs + Presentation | TBD |
+| R6 Testing + Links | TBD |
+
+## Notes for contributors
+
+- Never commit `.env` or any API key.
+- Windows Defender will quarantine EICAR test files and macro samples. Exclude your local `testdata/` folder from scanning, and build the EICAR string at runtime instead of writing it out in one piece in source files.
