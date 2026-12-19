@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import orchestrator
+from app import explainer, orchestrator
 from app.config import get_settings
 from app.main import create_app
 from app.models import ScanResult
@@ -264,7 +264,7 @@ def test_busy_scanner_returns_429(client, sandbox, tmp_path, monkeypatch):
 # --- explanation -------------------------------------------------------------
 
 
-def test_urdu_basic_explanation(client, sandbox):
+def test_urdu_template_explanation(client, sandbox):
     body = upload(client, lang="ur").json()
     assert body["explanation"]["language"] == "ur"
     assert "خطرہ" in body["explanation"]["summary"]
@@ -356,7 +356,7 @@ def test_second_scan_of_same_file_uses_cached_llm_explanation(client, sandbox, m
         return Explanation(language=lang, summary="LLM says hidden instructions.", reasons=["r"],
                            actions=["a"], source="llm")
 
-    monkeypatch.setattr(orchestrator, "basic_explanation", llm)
+    monkeypatch.setattr(explainer, "explain", llm)
     first = upload(client).json()
     second = upload(client).json()
     assert first["job_id"] != second["job_id"]
@@ -369,13 +369,12 @@ def test_second_scan_of_same_file_uses_cached_llm_explanation(client, sandbox, m
 
 def test_template_explanations_are_not_cached(client, sandbox, monkeypatch):
     calls = []
-    real = orchestrator.basic_explanation
 
     def counting(*args):
         calls.append(1)
-        return real(*args)
+        return explainer.template_explanation(*args)
 
-    monkeypatch.setattr(orchestrator, "basic_explanation", counting)
+    monkeypatch.setattr(explainer, "explain", counting)
     upload(client)
     upload(client)
     assert len(calls) == 2
