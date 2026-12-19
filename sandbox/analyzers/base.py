@@ -128,3 +128,26 @@ class Context:
         if self._data is None:
             self._data = self.path.read_bytes()
         return self._data
+
+
+# --- Text shared between analyzers (#19, #21, #26) ---------------------------------
+# Producers (office, later pdf) fill ctx.shared; consumers read it with text_parts().
+#   "text_parts":      list[(location, text)]   all extracted text, hidden or not
+#   "runs":            list[(location, text, props)]  docx runs; props: color, size_pt, vanish, shaded
+#   "comments":        list[(location, text)]   document comments
+#   "metadata":        list[(field, value)]     core properties (author, comments, keywords…)
+#   "hidden_segments": list[(location, text)]   set by hidden_text, read by injection
+
+TEXT_MAX_CHARS = 2_000_000
+
+
+def text_parts(ctx: Context) -> list[tuple[str, str]]:
+    """Extracted text; for a plain-text file, the file itself (decoded, capped)."""
+    if "text_parts" in ctx.shared:
+        return ctx.shared["text_parts"]
+    mime = (ctx.file or {}).get("detected_mime") or ""
+    if mime.startswith("text/") or mime in {"application/json", "application/csv"}:
+        text = ctx.read_bytes()[: TEXT_MAX_CHARS * 2].decode("utf-8", "replace")[:TEXT_MAX_CHARS]
+        ctx.shared["text_parts"] = [("text", text)]
+        return ctx.shared["text_parts"]
+    return []
