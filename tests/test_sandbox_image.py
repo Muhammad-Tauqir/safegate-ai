@@ -255,3 +255,34 @@ def test_hidden_xlsx_sheet_text_is_checked(tmp_path):
 def test_pdf_gets_no_office_findings(tmp_path):
     ev = scan_file(tmp_path, TESTDATA / "demo" / "Invoice.pdf")
     assert not [f for f in ev.findings if f.category in {"office", "hidden_text", "injection"}]
+
+
+# --- Office disarm in the real image (#22) ----------------------------------------
+
+
+@pytest.mark.parametrize("folder,name,before", [
+    ("risky/templates", "macro_autoopen.docm", "VBA_AUTOEXEC"),
+    ("demo", "hidden_white.docx", "PROMPT_INJECTION_HIDDEN"),
+])
+def test_office_disarm_end_to_end(tmp_path, monkeypatch, folder, name, before):
+    """Upload -> analyze -> disarm -> re-scan in real containers -> cleaned copy downloadable."""
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import create_app
+    from app.sandbox_runner import set_runner
+
+    tmp_path.chmod(0o777)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    set_runner(None)
+    data = (TESTDATA / folder / name).read_bytes()
+    with TestClient(create_app(), raise_server_exceptions=False) as client:
+        body = client.post("/api/scan/file", files={"file": (name, data)}).json()
+        assert before in {f["id"] for f in body["findings"]}
+        disarm = body["disarm"]
+        assert disarm["available"] is True, disarm
+        assert disarm["rescan_verdict"] in {"NO_THREATS_FOUND", "SUSPICIOUS"}
+        dl = client.get(disarm["download_url"])
+    assert dl.status_code == 200 and dl.content[:2] == b"PK"
+    assert b"vbaProject" not in dl.content
