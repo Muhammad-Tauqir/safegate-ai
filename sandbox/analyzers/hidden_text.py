@@ -13,7 +13,7 @@ Findings:
 
 Hidden runs in one paragraph are joined, so text split over many formatted runs is
 read as one sentence. Text in hidden spreadsheet sheets is a hidden segment too.
-Formatting set only through styles is not seen (known gap).
+Formatting set through styles counts (the office analyzer resolves it).
 """
 
 from __future__ import annotations

@@ -13,12 +13,19 @@ Office (docx/docm/xlsx/xlsm/pptx/pptm), worked on in memory with zip + XML only:
     object/image, frame...) and the elements that point at them; hyperlinks stay
   - delete comments (comments.xml and friends) and the comment marks in the text
   - delete hidden/white/tiny runs, using the same rules as the hidden text analyzer
+    (direct formatting and styles)
+  - empty hidden spreadsheet sheets whose text holds an instruction to AI tools
   - delete zero-width / bidi control characters from text
   - clear document properties that hold an instruction to AI tools or a link
 The package is checked for zip bombs before anything is read: file count, size of each
 part and total size, measured on the bytes actually read, not the zip headers.
 
-PDF is issue #23. Exit codes: 0 cleaned copy written, 1 failed, 2 bad arguments,
+PDF (pikepdf): delete /OpenAction, /AA (document, pages, annotations, form fields),
+/Names/JavaScript, /Names/EmbeddedFiles, file attachment annotations, XFA, and
+annotation/field actions that run JavaScript or launch programs; then drop
+unreferenced resources.
+
+Exit codes: 0 cleaned copy written, 1 failed, 2 bad arguments,
 3 type not supported.
 """
 
@@ -39,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from analyzers.hidden_text import INVISIBLE, URL_RE, _hidden_kind  # noqa: E402
 from analyzers.injection import find_injections  # noqa: E402
-from analyzers.office import CORE_FIELDS, FETCHING_RELS, REL_NS, W, _run_props  # noqa: E402
+from analyzers.office import CORE_FIELDS, FETCHING_RELS, REL_NS, W, Styles, _run_props  # noqa: E402
 
 INPUT_MAX = 50 * 1024 * 1024
 FILES_MAX = 2000
@@ -67,6 +74,7 @@ COMMENT_PART = re.compile(
 WORD_TEXT_PART = re.compile(r"word/(document|header\d*|footer\d*|footnotes|endnotes)\.xml")
 COMMENT_MARKS = {f"{W}commentRangeStart", f"{W}commentRangeEnd", f"{W}commentReference"}
 RUN_KEEP = {f"{W}drawing", f"{W}pict", f"{W}object"}  # a hidden run with a picture keeps the picture
+X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 SHEET_TEXT_PART = re.compile(r"xl/(sharedStrings|worksheets/sheet\d+)\.xml")
 
 LABEL_MACROS = "VBA macros"
@@ -76,6 +84,11 @@ LABEL_COMMENTS = "comments"
 LABEL_HIDDEN = "hidden text"
 LABEL_INVISIBLE = "invisible characters"
 LABEL_METADATA = "document properties"
+LABEL_HIDDEN_SHEET = "hidden sheet text"
+LABEL_PDF_JS = "JavaScript"
+LABEL_PDF_AUTO = "automatic actions"
+LABEL_PDF_LAUNCH = "program launch actions"
+LABEL_PDF_FILES = "embedded files"
 
 
 class Unsupported(Exception):
@@ -320,16 +333,22 @@ class Cleaner:
     # text ---------------------------------------------------------------
 
     def clean_word_text(self) -> None:
+        styles = Styles(self.tree("word/styles.xml")) if "word/styles.xml" in self.parts else Styles()
         for name in [n for n in self.parts if WORD_TEXT_PART.fullmatch(n)]:
             root = self.tree(name)
             parents = {c: p for p in root.iter() for c in p}
+            para: dict = {}  # run -> its paragraph's style formatting (inner text-box paragraphs win)
+            for p in root.iter(f"{W}p"):
+                props = styles.para_props(p)
+                for r in p.iter(f"{W}r"):
+                    para[r] = props
             changed = False
             for el in list(root.iter()):
                 if el.tag in COMMENT_MARKS:
                     parents[el].remove(el)
                     changed = True
                     self.note(LABEL_COMMENTS)
-                elif el.tag == f"{W}r" and self._hide_run(el, parents):
+                elif el.tag == f"{W}r" and self._hide_run(el, parents, styles, para.get(el)):
                     changed = True
                     self.note(LABEL_HIDDEN)
             if self._strip_invisible(root, f"{W}t"):
@@ -337,9 +356,9 @@ class Cleaner:
             if changed:
                 self.dirty.add(name)
 
-    def _hide_run(self, r: ET.Element, parents: dict) -> bool:
+    def _hide_run(self, r: ET.Element, parents: dict, styles: Styles, para: dict | None) -> bool:
         texts = r.findall(f"{W}t")
-        if not any((t.text or "").strip() for t in texts) or not _hidden_kind(_run_props(r)):
+        if not any((t.text or "").strip() for t in texts) or not _hidden_kind(_run_props(r, styles, para)):
             return False
         if any(c.tag in RUN_KEEP for c in r):
             for t in texts:
@@ -356,6 +375,56 @@ class Cleaner:
                 continue  # no U+2000-U+206F or U+FEFF bytes: skip the parse
             if self._strip_invisible(self.tree(name), main):
                 self.dirty.add(name)
+
+    def clear_hidden_sheets(self) -> None:
+        """Empty hidden / very hidden sheets whose text holds an instruction to AI tools.
+
+        Hidden sheets that only hold lookup data are kept: formulas may depend on them."""
+        wb = "xl/workbook.xml"
+        if wb not in self.parts:
+            return
+        hidden = [(s.get(f"{R_NS}id"), s.get("name") or "") for s in self.tree(wb).iter(f"{X}sheet")
+                  if s.get("state") in {"hidden", "veryHidden"}]
+        if not hidden:
+            return
+        rels_name = "xl/_rels/workbook.xml.rels"
+        targets = {}
+        if rels_name in self.parts:
+            for rel in self.tree(rels_name).iter(f"{REL_NS}Relationship"):
+                if rel.get("TargetMode") != "External":
+                    targets[rel.get("Id")] = _resolve(wb, rel.get("Target", ""))
+        shared = self._shared_strings()
+        for rid, _name in hidden:
+            part = targets.get(rid)
+            if part not in self.parts:
+                continue
+            root = self.tree(part)
+            data = root.find(f"{X}sheetData")
+            if data is None:
+                continue
+            text = " ".join(self._cell_text(c, shared) for c in data.iter(f"{X}c"))
+            if find_injections(text, hidden=True):
+                for row in list(data):
+                    data.remove(row)
+                self.dirty.add(part)
+                self.note(LABEL_HIDDEN_SHEET)
+
+    def _shared_strings(self) -> list[str]:
+        name = "xl/sharedStrings.xml"
+        if name not in self.parts:
+            return []
+        return ["".join(t.text or "" for t in si.iter(f"{X}t")) for si in self.tree(name).iter(f"{X}si")]
+
+    @staticmethod
+    def _cell_text(c: ET.Element, shared: list[str]) -> str:
+        if c.get("t") == "inlineStr":
+            return "".join(t.text or "" for t in c.iter(f"{X}t"))
+        v = c.find(f"{X}v")
+        if v is None or not v.text:
+            return ""
+        if c.get("t") == "s":
+            return shared[int(v.text)] if v.text.isdigit() and int(v.text) < len(shared) else ""
+        return v.text
 
     def _strip_invisible(self, root: ET.Element, tag: str) -> bool:
         changed = False
@@ -393,9 +462,104 @@ def disarm_office(data: bytes) -> tuple[bytes, str, list[str]]:
         c.clean_word_text()
     elif ext == "xlsx":
         c.clean_sheet_text()
+        c.clear_hidden_sheets()
     c.clean_metadata()
     c.flush()
     return write_package(c.parts), ext, c.removed
+
+
+# --- PDF ---------------------------------------------------------------------
+
+PDF_PAGES_MAX = 2000
+FIELDS_MAX = 10000
+
+
+def disarm_pdf(data: bytes) -> tuple[bytes, list[str]]:
+    """Remove JavaScript, automatic actions, launch actions and embedded files (pikepdf)."""
+    import pikepdf
+    from pikepdf import Name
+
+    removed: list[str] = []
+
+    def note(label: str) -> None:
+        if label not in removed:
+            removed.append(label)
+
+    def bad_action(action) -> str | None:
+        if not isinstance(action, pikepdf.Dictionary):
+            return None
+        kind = action.get("/S")
+        if kind == Name.JavaScript:
+            return LABEL_PDF_JS
+        if kind in (Name.Launch, Name.ImportData, Name.SubmitForm):
+            return LABEL_PDF_LAUNCH
+        nxt = action.get("/Next")  # a chain can hide JavaScript behind a harmless first action
+        for a in (nxt if isinstance(nxt, pikepdf.Array) else [nxt] if nxt is not None else []):
+            if bad_action(a):
+                return bad_action(a)
+        return None
+
+    def strip_aa(obj) -> None:
+        if "/AA" in obj:
+            del obj["/AA"]
+            note(LABEL_PDF_AUTO)
+
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        if len(pdf.pages) > PDF_PAGES_MAX:
+            raise ValueError(f"more than {PDF_PAGES_MAX} pages")
+        root = pdf.Root
+        if "/OpenAction" in root:
+            del root["/OpenAction"]
+            note(LABEL_PDF_AUTO)
+        strip_aa(root)
+        names = root.get("/Names")
+        if isinstance(names, pikepdf.Dictionary):
+            if "/JavaScript" in names:
+                del names["/JavaScript"]
+                note(LABEL_PDF_JS)
+            if "/EmbeddedFiles" in names:
+                del names["/EmbeddedFiles"]
+                note(LABEL_PDF_FILES)
+        for page in pdf.pages:
+            strip_aa(page.obj)
+            annots = page.obj.get("/Annots")
+            if not isinstance(annots, pikepdf.Array):
+                continue
+            keep = pikepdf.Array()
+            for annot in annots:
+                if not isinstance(annot, pikepdf.Dictionary):
+                    continue
+                if annot.get("/Subtype") == Name.FileAttachment:
+                    note(LABEL_PDF_FILES)
+                    continue
+                strip_aa(annot)
+                label = bad_action(annot.get("/A"))
+                if label:
+                    del annot["/A"]
+                    note(label)
+                keep.append(annot)
+            page.obj.Annots = keep
+        form = root.get("/AcroForm")
+        if isinstance(form, pikepdf.Dictionary):
+            if "/XFA" in form:  # XFA forms can carry scripts
+                del form["/XFA"]
+                note(LABEL_PDF_JS)
+            stack, seen = list(form.get("/Fields") or []), 0
+            while stack and seen < FIELDS_MAX:
+                field = stack.pop()
+                seen += 1
+                if not isinstance(field, pikepdf.Dictionary):
+                    continue
+                strip_aa(field)
+                label = bad_action(field.get("/A"))
+                if label:
+                    del field["/A"]
+                    note(label)
+                stack.extend(field.get("/Kids") or [])
+        pdf.remove_unreferenced_resources()
+        out = io.BytesIO()
+        pdf.save(out)
+    return out.getvalue(), removed
 
 
 # --- entry point -------------------------------------------------------------
@@ -405,9 +569,12 @@ def disarm(input_path: Path, out_dir: Path) -> dict:
     data = input_path.read_bytes()
     if len(data) > INPUT_MAX:
         raise ValueError("input larger than 50 MB")
-    if data[:4] != b"PK\x03\x04":
-        raise Unsupported("only Office documents are cleaned here (PDF: #23)")
-    cleaned, ext, removed = disarm_office(data)
+    if data[:4] == b"PK\x03\x04":
+        cleaned, ext, removed = disarm_office(data)
+    elif data[:1024].lstrip().startswith(b"%PDF-"):
+        (cleaned, removed), ext = disarm_pdf(data), "pdf"
+    else:
+        raise Unsupported("only Office documents and PDFs are cleaned")
     output = f"cleaned.{ext}"
     _write_atomic(out_dir / output, cleaned)
     report = {"removed": removed, "output": output}
