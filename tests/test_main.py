@@ -1,7 +1,10 @@
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from app import main as app_main
+from app.config import Settings
 from app.main import ApiError, create_app
 
 
@@ -69,6 +72,20 @@ def test_validation_error_is_400():
 def test_crash_is_generic_500_without_internals():
     body = assert_error(client.get("/t/crash"), 500, "internal_error")
     assert "boom" not in body["message"]
+
+
+@pytest.mark.parametrize("token", ["change-me", "", "short-token"])
+def test_prod_refuses_to_start_with_weak_admin_token(monkeypatch, token):
+    monkeypatch.setattr(app_main, "get_settings", lambda: Settings(_env_file=None, APP_ENV="prod", ADMIN_TOKEN=token))
+    with pytest.raises(RuntimeError, match="ADMIN_TOKEN"):
+        create_app()
+
+
+def test_prod_starts_with_strong_admin_token_and_dev_with_default(monkeypatch):
+    monkeypatch.setattr(app_main, "get_settings", lambda: Settings(_env_file=None, APP_ENV="prod", ADMIN_TOKEN="x" * 32))
+    assert create_app().docs_url is None  # prod also hides /docs
+    monkeypatch.setattr(app_main, "get_settings", lambda: Settings(_env_file=None, APP_ENV="dev", ADMIN_TOKEN="change-me"))
+    create_app()
 
 
 def test_static_files_served():
