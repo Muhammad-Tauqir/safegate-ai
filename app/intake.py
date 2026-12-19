@@ -84,7 +84,7 @@ def claimed_extension(raw: str | None) -> str | None:
     return ext if ext.isalnum() and len(ext) <= 10 else None
 
 
-def _hand_to_sandbox(path: Path) -> None:
+def hand_to_sandbox(path: Path) -> None:
     """Let the sandbox user (uid 1000) write into the job folder."""
     if not hasattr(os, "geteuid"):  # Windows dev machine: nothing to do
         return
@@ -128,7 +128,7 @@ async def save_upload(upload: UploadFile, lang: str, settings: Settings) -> Job:
         )
         (job_dir / "meta.json").write_text(json.dumps(job.meta(), ensure_ascii=False, indent=2), encoding="utf-8")
         (job_dir / "input").chmod(0o644)
-        _hand_to_sandbox(job_dir)
+        hand_to_sandbox(job_dir)
         return job
     except BaseException:
         shutil.rmtree(job_dir, ignore_errors=True)

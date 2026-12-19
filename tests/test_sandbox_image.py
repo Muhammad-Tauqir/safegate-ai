@@ -125,3 +125,68 @@ def test_filetype_check_in_container(tmp_path, data, name, expected):
     assert "filetype" in ev.checks_run, ev.errors
     assert {f.id for f in ev.findings} == expected
     assert ev.file.detected_mime
+
+
+# --- The orchestrator's DockerRunner against the real image (issue #6) ---------------
+
+def _runner(timeout: float = 30):
+    from app.config import Settings
+    from app.sandbox_runner import DockerRunner
+    return DockerRunner(Settings(SANDBOX_TIMEOUT_S=timeout))
+
+
+def test_runner_container_has_no_network_and_hardening(tmp_path):
+    """`docker inspect` on a running sandbox shows NetworkMode none (issue #6 done-when)."""
+    import threading
+    import time
+
+    (tmp_path / "a1b2c3d4e5f6").mkdir()
+    job = make_job(tmp_path / "a1b2c3d4e5f6", b"x", "a.txt")
+    runner = _runner()
+    t = threading.Thread(target=runner.run, args=(job, ["python", "-I", "-c", "import time; time.sleep(8)"], "inspect"))
+    t.start()
+    try:
+        fmt = "{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.Config.User}} {{.HostConfig.Memory}}"
+        for _ in range(40):
+            r = subprocess.run(["docker", "inspect", "--format", fmt, "safegate-a1b2c3d4e5f6-inspect"],
+                               capture_output=True, text=True)
+            if r.returncode == 0:
+                break
+            time.sleep(0.25)
+        assert r.returncode == 0, r.stderr
+        assert r.stdout.split() == ["none", "true", "1000:1000", str(512 * 1024 * 1024)]
+    finally:
+        t.join(timeout=30)
+
+
+def test_runner_kills_container_after_timeout(tmp_path):
+    (tmp_path / "b1b2c3d4e5f6").mkdir()
+    job = make_job(tmp_path / "b1b2c3d4e5f6", b"x", "a.txt")
+    result = _runner(timeout=3).run(job, ["python", "-I", "-c", "import time; time.sleep(60)"], "slow")
+    assert result.timed_out
+    r = subprocess.run(["docker", "ps", "-aq", "--filter", "name=safegate-b1b2c3d4e5f6-slow"],
+                       capture_output=True, text=True)
+    assert r.stdout.strip() == ""  # killed and removed
+
+
+def test_upload_to_scanresult_end_to_end(tmp_path, monkeypatch):
+    """M1: real upload -> real sandbox -> ScanResult JSON."""
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import create_app
+    from app.models import ScanResult
+    from app.sandbox_runner import set_runner
+
+    tmp_path.chmod(0o777)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    set_runner(None)  # the real DockerRunner, not conftest's fake
+    with TestClient(create_app(), raise_server_exceptions=False) as client:
+        resp = client.post("/api/scan/file", files={"file": ("Invoice.pdf", b"Quarterly report\nTotal: 100\n")})
+    assert resp.status_code == 200, resp.text
+    result = ScanResult.model_validate(resp.json())
+    assert "filetype" in result.checks_run
+    assert "TYPE_MISMATCH" in {f.id for f in result.findings}
+    assert result.verdict == "SUSPICIOUS"
+    assert result.disarm.available is False and result.disarm.note

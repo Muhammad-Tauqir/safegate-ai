@@ -33,6 +33,14 @@ class Settings(BaseSettings):
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_WHATSAPP_FROM: str = "whatsapp:+14155238886"
 
+    # Sandbox (specs.md 3, issue #6). One container per step: analyze, disarm, re-scan.
+    SANDBOX_IMAGE: str = "safegate-sandbox:latest"
+    SANDBOX_TIMEOUT_S: float = 30  # each container is killed after this
+    DOCKER_BIN: str = "docker"
+    # Sandboxes allowed at once. Each may use 512 MB; the demo VM has 1 GB in all.
+    SANDBOX_MAX_CONCURRENT: int = 1
+    SANDBOX_QUEUE_WAIT_S: float = 45  # a scan waiting longer for a free slot gets 429 "busy"
+
     ADMIN_TOKEN: str = "change-me"
     AUTO_ACCEPT_RULES: bool = False
 
