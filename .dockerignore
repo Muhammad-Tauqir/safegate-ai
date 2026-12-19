@@ -1,0 +1,17 @@
+# Build context for the app image (Dockerfile). Only app/, scripts/ and
+# requirements.txt are copied; this keeps secrets and bulk out of the context.
+.env
+.env.*
+.git
+.github
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+data
+testdata
+tests
+docs
+sandbox
+*.md
