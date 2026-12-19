@@ -84,9 +84,9 @@ def test_corrupt_file_gives_parse_error_and_job_completes(tmp_path):
 
     ev = Evidence.model_validate_json((job / "evidence.json").read_text(encoding="utf-8"))
     assert ev.job_id == "a1b2c3d4e5f6"
-    assert [f.id for f in ev.findings] == ["PARSE_ERROR"]
-    assert ev.findings[0].location == "office"
-    assert "office" not in ev.checks_run
+    errors = [f for f in ev.findings if f.id == "PARSE_ERROR"]
+    assert [f.location for f in errors] == ["office"]
+    assert "office" not in ev.checks_run and "filetype" in ev.checks_run
 
 
 def test_default_command_writes_evidence(tmp_path):
@@ -108,3 +108,20 @@ def test_hanging_check_times_out_in_container(tmp_path):
     r = docker_run("-v", f"{job}:/job:rw", IMAGE, "python", "-I", "-c", code)
     assert r.returncode == 0, r.stderr
     assert r.stdout.startswith("PARSE_ERROR") and "CheckTimeout" in r.stdout
+
+
+# File type check with real libmagic (issue #17, specs.md 10 items 1-2).
+@pytest.mark.parametrize("data,name,expected", [
+    (b"Quarterly report\nTotal: 100\n", "report.pdf", {"TYPE_MISMATCH"}),
+    (b"Invoice text only\n", "invoice.pdf.exe", {"DOUBLE_EXTENSION", "TYPE_MISMATCH"}),
+    (b"#!/bin/sh\necho hi\n", "notes.txt", {"EXECUTABLE_CONTENT"}),
+    (b"%PDF-1.4\n%%EOF\n", "ok.pdf", set()),
+])
+def test_filetype_check_in_container(tmp_path, data, name, expected):
+    job = make_job(tmp_path, data, name)
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE)
+    assert r.returncode == 0, r.stderr
+    ev = Evidence.model_validate_json((job / "evidence.json").read_text(encoding="utf-8"))
+    assert "filetype" in ev.checks_run, ev.errors
+    assert {f.id for f in ev.findings} == expected
+    assert ev.file.detected_mime
