@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeGate AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" data-i18n="title">SafeGate AI</a>
+    <button id="lang-toggle" class="ghost" type="button">اردو</button>
+  </header>
+  <main>
+    <h1 data-i18n="tagline">Check a file, link or message before you open it.</h1>
+
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="file" data-i18n="tab_file">File</button>
+        <button role="tab" aria-selected="false" data-tab="url" data-i18n="tab_url">Link</button>
+        <button role="tab" aria-selected="false" data-tab="text" data-i18n="tab_text">Message</button>
+      </div>
+
+      <section class="panel" id="panel-file">
+        <label class="drop" id="drop" for="file-input" style="display:block;margin-top:16px">
+          <div data-i18n="drop">Drop a file here or tap to choose</div>
+          <div class="muted" data-i18n="drop_hint">PDF, Word, Excel, images and more · up to 10 MB</div>
+          <div id="file-name" class="ltr" style="margin-top:8px;font-weight:600"></div>
+        </label>
+        <input id="file-input" type="file" hidden>
+      </section>
+
+      <section class="panel" id="panel-url" hidden>
+        <input id="url-input" type="url" inputmode="url" autocomplete="off" data-i18n-ph="url_ph" class="ltr" style="margin-top:16px">
+      </section>
+
+      <section class="panel" id="panel-text" hidden>
+        <textarea id="text-input" data-i18n-ph="text_ph" style="margin-top:16px"></textarea>
+      </section>
+
+      <div class="row">
+        <button id="scan-btn" type="button" data-i18n="scan">Scan</button>
+        <span id="status" class="muted"></span>
+      </div>
+      <div id="error" class="error" role="alert"></div>
+    </div>
+
+    <p class="muted" data-i18n="privacy">Files are deleted within 1 hour. Only a fingerprint (hash) and the findings are kept.</p>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+  "use strict";
+  let tab = "file";
+  let chosen = null;
+  const $ = (id) => document.getElementById(id);
+
+  setupLangToggle();
+
+  document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    for (const name of ["file", "url", "text"]) $("panel-" + name).hidden = name !== tab;
+    $("error").textContent = "";
+  }));
+
+  function choose(file) {
+    chosen = file || null;
+    $("file-name").textContent = chosen ? `${chosen.name} · ${formatSize(chosen.size)}` : "";
+    $("error").textContent = chosen && chosen.size > 10 * 1024 * 1024 ? t("err_413") : "";
+  }
+  $("file-input").addEventListener("change", (e) => choose(e.target.files[0]));
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => choose(e.dataTransfer.files[0]));
+
+  function busy(on) {
+    $("scan-btn").disabled = on;
+    $("status").textContent = "";
+    if (on) $("status").append(el("span", { class: "spinner", style: "border-color:var(--accent);border-right-color:transparent" }), " ", t("scanning"));
+  }
+
+  $("scan-btn").addEventListener("click", async () => {
+    $("error").textContent = "";
+    const lang = getLang();
+    let req;
+    if (tab === "file") {
+      if (!chosen) { $("error").textContent = t("no_file"); return; }
+      if (chosen.size > 10 * 1024 * 1024) { $("error").textContent = t("err_413"); return; }
+      const fd = new FormData();
+      fd.append("file", chosen);
+      fd.append("lang", lang);
+      req = fetch("/api/scan/file", { method: "POST", body: fd });
+    } else {
+      const value = (tab === "url" ? $("url-input") : $("text-input")).value.trim();
+      if (!value) { $("error").textContent = t("empty_input"); return; }
+      req = fetch(`/api/scan/${tab}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(tab === "url" ? { url: value, lang } : { text: value, lang }),
+      });
+    }
+    busy(true);
+    try {
+      const resp = await req;
+      let body = null;
+      try { body = await resp.json(); } catch (_) { /* not JSON */ }
+      if (!resp.ok || !body || !body.job_id) { $("error").textContent = errorMessage(resp.status, body); return; }
+      sessionStorage.setItem("sg_result_" + body.job_id, JSON.stringify(body));
+      location.href = "/result.html?id=" + encodeURIComponent(body.job_id);
+    } catch (_) {
+      $("error").textContent = t("err_network");
+    } finally {
+      busy(false);
+    }
+  });
+  </script>
+</body>
+</html>
