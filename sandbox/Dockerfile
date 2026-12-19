@@ -30,7 +30,7 @@ RUN groupadd --gid 1000 sandbox \
 # Code and rules are owned by root and read-only for the sandbox user. No secrets are
 # copied: the build context is this folder only, and nothing here reads env keys.
 WORKDIR /app
-COPY analyze.py /app/analyze.py
+COPY analyze.py disarm.py /app/
 COPY analyzers/ /app/analyzers/
 COPY rules/ /app/rules/
 RUN python -m compileall -q /app \
