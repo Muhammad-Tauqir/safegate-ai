@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.config import STATIC_DIR, get_settings
 from app.db import dispose_engines, get_engine
 from app.errors import ERROR_CODES, ApiError, error_response
+from app.ratelimit import RateLimiter, is_scan_request, retry_after_header
 from app.routes import download, scan
 
 __all__ = ["ApiError", "app", "create_app"]
@@ -71,6 +72,22 @@ def create_app() -> FastAPI:
         log.exception("Unhandled error", exc_info=exc)
         code, msg = ERROR_CODES[500]
         return error_response(500, code, msg)
+
+    app.state.scan_limiter = RateLimiter(settings.RATE_LIMIT_PER_MIN)
+
+    # Registered before _reject_huge_bodies, so it runs after it: an oversized body gets 413
+    # without using up one of the client's scans. Both run before the body is read.
+    @app.middleware("http")
+    async def _rate_limit_scans(request: Request, call_next):
+        if is_scan_request(request.method, request.url.path):
+            ip = request.client.host if request.client else "unknown"
+            wait = request.app.state.scan_limiter.hit(ip)
+            if wait:
+                code, msg = ERROR_CODES[429]
+                resp = error_response(429, code, msg)
+                resp.headers["Retry-After"] = retry_after_header(wait)
+                return resp
+        return await call_next(request)
 
     @app.middleware("http")
     async def _reject_huge_bodies(request: Request, call_next):

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     BASE_URL: str = "http://localhost:8000"
     MAX_UPLOAD_MB: int = 10
     JOB_TTL_MINUTES: int = 60
+    RATE_LIMIT_PER_MIN: int = 10  # scans per client IP (specs.md 7)
     DATA_DIR: Path = Path("data")  # /data inside the container
     DB_URL: str = "sqlite:///data/safegate.db"
 

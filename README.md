@@ -44,6 +44,11 @@ uvicorn app.main:app --reload # http://localhost:8000/health and /docs
 pytest                        # contract + API tests
 ```
 
+**Rate limit:** 10 scans/min per client IP (`RATE_LIMIT_PER_MIN`). Behind Caddy the
+app must run with `FORWARDED_ALLOW_IPS=*` (in `.env.example`) so uvicorn takes the
+real IP from X-Forwarded-For; otherwise every phone shares Caddy's IP and one limit.
+Keep port 8000 unpublished so only Caddy can set that header.
+
 **Integration contract:** `app/models.py` and the samples in `docs/contracts/`
 (specs.md 6.5). Code against the samples; tell the team before changing them.
 
