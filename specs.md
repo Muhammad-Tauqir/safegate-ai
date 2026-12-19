@@ -525,6 +525,11 @@ verdict = HIGH_RISK if score >= 60
           NO_THREATS_FOUND otherwise
 ```
 - Deduplicate findings by ID (keep highest severity, count occurrences).
+- Also deduplicate by overlap (one detection counts once): `YARA_MATCH:AI_Prompt_Injection_Phrases`
+  folds into `PROMPT_INJECTION` (or `PROMPT_INJECTION_HIDDEN`), `YARA_MATCH:Office_AutoOpen_Macro`
+  into `VBA_AUTOEXEC`, `YARA_MATCH:PDF_JavaScript_Marker` into `PDF_JAVASCRIPT`; and
+  `PROMPT_INJECTION` into `PROMPT_INJECTION_HIDDEN` when both quote the same snippet.
+  This keeps a clean doc that *discusses* prompt injection at SUSPICIOUS (score 30).
 - Weights live in config so they can be tuned with `scripts/eval.py`.
 
 ### 8.12 Explainer Agent (`explainer.py`)
