@@ -7,6 +7,7 @@ Routers for scan, download, red team and WhatsApp are added by their own issues.
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -15,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import STATIC_DIR, get_settings
+from app.db import dispose_engines, get_engine
 from app.errors import ERROR_CODES, ApiError, error_response
 from app.routes import scan
 
@@ -26,6 +28,13 @@ log = logging.getLogger("safegate")
 BODY_SLACK_BYTES = 64 * 1024
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_engine()  # open the DB and create missing tables now, so a bad DB_URL fails at startup
+    yield
+    dispose_engines()
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
@@ -33,6 +42,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         docs_url=None if settings.is_prod else "/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
 
     if settings.is_prod and settings.ADMIN_TOKEN == "change-me":

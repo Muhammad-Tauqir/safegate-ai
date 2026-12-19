@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse
+from sqlmodel import Session
 
 from app.config import Settings, get_settings
+from app.db import get_session, load_scan
 from app.errors import ApiError
 from app.intake import save_upload
-from app.models import Language
+from app.models import Language, ScanResult
 
 router = APIRouter(prefix="/api")
 
@@ -31,3 +33,12 @@ async def scan_file(
         status_code=202,
         content={"job_id": job.job_id, "status": "received", "file": job.display_name, "size": job.size},
     )
+
+
+@router.get("/scan/{job_id}", response_model=ScanResult)
+def get_scan(job_id: str, session: Session = Depends(get_session)) -> ScanResult:
+    """A finished scan, rebuilt from the DB, so it survives restarts (issue #8)."""
+    result = load_scan(session, job_id)
+    if result is None:
+        raise ApiError(404)
+    return result
