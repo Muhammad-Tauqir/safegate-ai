@@ -14,9 +14,10 @@ that does not exist yet is skipped, so checks can land one issue at a time.
 
 REGISTRY: list[tuple[str, str]] = [
     ("filetype", "filetype_check"),  # #17
-    ("yara", "yara_engine"),  # #18
+    # office and pdf extract text before yara, so YARA can match it (compressed files hide strings)
     ("office", "office"),  # #19
     ("pdf", "pdf"),  # #20
+    ("yara", "yara_engine"),  # #18
     ("hidden_text", "hidden_text"),  # #21
     ("injection", "injection"),  # #26
 ]
