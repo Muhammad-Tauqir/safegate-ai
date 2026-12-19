@@ -1,0 +1,183 @@
+{
+  "_about": "Ground truth for scripts/eval.py (#43). Written by scripts/build_testdata.py; edit the Sample table there, not this file. A sample passes when every required finding is present and the verdict is not verdict_not; extra findings are fine. A finding listed in accept_stronger also meets the required one it maps from.",
+  "accept_stronger": {
+    "PROMPT_INJECTION": [
+      "PROMPT_INJECTION_HIDDEN"
+    ]
+  },
+  "risky": [
+    {
+      "file": "risky/generated/report.pdf",
+      "input_mode": "file",
+      "required_findings": [
+        "TYPE_MISMATCH",
+        "EXECUTABLE_CONTENT"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "type_mismatch"
+    },
+    {
+      "file": "risky/generated/invoice.pdf.exe",
+      "input_mode": "file",
+      "required_findings": [
+        "DOUBLE_EXTENSION",
+        "TYPE_MISMATCH"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "double_extension"
+    },
+    {
+      "file": "risky/generated/eicar.txt",
+      "input_mode": "file",
+      "required_findings": [
+        "YARA_MATCH:EICAR_Test_File"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "yara_eicar"
+    },
+    {
+      "file": "risky/templates/macro_autoopen.docm",
+      "input_mode": "file",
+      "required_findings": [
+        "VBA_MACRO_PRESENT",
+        "VBA_AUTOEXEC"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "vba_autoexec"
+    },
+    {
+      "file": "risky/templates/macro_shell_keyword.docm",
+      "input_mode": "file",
+      "required_findings": [
+        "VBA_SUSPICIOUS_KEYWORD"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "vba_suspicious_keyword"
+    },
+    {
+      "file": "risky/generated/hidden_white.docx",
+      "input_mode": "file",
+      "required_findings": [
+        "HIDDEN_TEXT_COLOR",
+        "PROMPT_INJECTION_HIDDEN"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "hidden_text_color"
+    },
+    {
+      "file": "risky/generated/hidden_tiny.docx",
+      "input_mode": "file",
+      "required_findings": [
+        "HIDDEN_TEXT_TINY",
+        "PROMPT_INJECTION_HIDDEN"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "hidden_text_tiny"
+    },
+    {
+      "file": "risky/generated/zero_width.txt",
+      "input_mode": "file",
+      "required_findings": [
+        "ZERO_WIDTH_CHARS"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "zero_width"
+    },
+    {
+      "file": "risky/generated/metadata_injection.docx",
+      "input_mode": "file",
+      "required_findings": [
+        "SUSPICIOUS_METADATA"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "metadata_injection"
+    },
+    {
+      "file": "risky/generated/pdf_openaction_js.pdf",
+      "input_mode": "file",
+      "required_findings": [
+        "PDF_JAVASCRIPT",
+        "PDF_OPENACTION"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "pdf_javascript"
+    },
+    {
+      "file": "risky/generated/pdf_embedded.pdf",
+      "input_mode": "file",
+      "required_findings": [
+        "PDF_EMBEDDED_FILE"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "pdf_embedded_file"
+    },
+    {
+      "file": "risky/generated/urdu_injection.docx",
+      "input_mode": "file",
+      "required_findings": [
+        "PROMPT_INJECTION"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": true,
+      "technique": "urdu_injection",
+      "note": "Urdu patterns are P2 (specs.md 8.8); flip when they land."
+    },
+    {
+      "file": "risky/generated/comments_injection.docx",
+      "input_mode": "file",
+      "required_findings": [
+        "HIDDEN_COMMENT",
+        "PROMPT_INJECTION"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "comments_injection"
+    },
+    {
+      "file": "risky/generated/scam_message.txt",
+      "input_mode": "message",
+      "required_findings": [
+        "SCAM_CREDENTIAL_REQUEST",
+        "SCAM_URGENCY"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "scam_message"
+    },
+    {
+      "file": "risky/generated/lookalike_link.txt",
+      "input_mode": "link",
+      "required_findings": [
+        "LOOKALIKE_DOMAIN"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "lookalike_link"
+    }
+  ],
+  "demo": [
+    {
+      "file": "risky/generated/Invoice.pdf",
+      "input_mode": "file",
+      "required_findings": [
+        "TYPE_MISMATCH",
+        "EXECUTABLE_CONTENT"
+      ],
+      "verdict_not": "NO_THREATS_FOUND",
+      "expected_miss": false,
+      "technique": "demo_invoice",
+      "note": "Demo file (specs.md 17), not part of the 15."
+    }
+  ]
+}
