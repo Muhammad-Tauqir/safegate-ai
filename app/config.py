@@ -1,0 +1,53 @@
+"""Settings read from environment variables and .env (specs.md 5)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+APP_DIR = Path(__file__).resolve().parent
+STATIC_DIR = APP_DIR / "static"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    APP_ENV: str = "dev"
+    BASE_URL: str = "http://localhost:8000"
+    MAX_UPLOAD_MB: int = 10
+    JOB_TTL_MINUTES: int = 60
+    DATA_DIR: Path = Path("data")  # /data inside the container
+    DB_URL: str = "sqlite:///data/safegate.db"
+
+    LLM_PRIMARY: str = "groq"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = ""
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = ""
+    LLM_TIMEOUT_S: float = 12
+
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_WHATSAPP_FROM: str = "whatsapp:+14155238886"
+
+    ADMIN_TOKEN: str = "change-me"
+    AUTO_ACCEPT_RULES: bool = False
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.MAX_UPLOAD_MB * 1024 * 1024
+
+    @property
+    def jobs_dir(self) -> Path:
+        return self.DATA_DIR / "jobs"
+
+    @property
+    def is_prod(self) -> bool:
+        return self.APP_ENV == "prod"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

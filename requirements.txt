@@ -1,0 +1,14 @@
+# App service (specs.md 5). The sandbox has its own list in sandbox/requirements.txt.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pydantic>=2.8
+pydantic-settings>=2.4
+sqlmodel>=0.0.21
+httpx>=0.27
+groq>=0.11
+google-genai>=0.3
+twilio>=9.0
+rapidfuzz>=3.9
+tldextract>=5.1
+python-whois>=0.9

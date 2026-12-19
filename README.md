@@ -34,6 +34,19 @@ cp .env.example .env   # fill in the keys
 docker compose up -d
 ```
 
+**Local development (no Docker):**
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate        # Windows; on Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload # http://localhost:8000/health and /docs
+pytest                        # contract + API tests
+```
+
+**Integration contract:** `app/models.py` and the samples in `docs/contracts/`
+(specs.md 6.5). Code against the samples; tell the team before changing them.
+
 ## Team
 
 | Role | Member |
