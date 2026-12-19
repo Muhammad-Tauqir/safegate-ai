@@ -35,7 +35,7 @@ TIMEOUT_S = 120.0  # sandbox + disarm + LLM, with room to spare
 class Outcome:
     target: str
     lang: str
-    status: str  # llm | template | pending | error
+    status: str  # llm | template | error
     seconds: float
     detail: str = ""
 
@@ -64,8 +64,6 @@ def post_with_retry(client: httpx.Client, send) -> httpx.Response:
 
 
 def outcome(target: str, lang: str, resp: httpx.Response, seconds: float) -> Outcome:
-    if resp.status_code == 202:
-        return Outcome(target, lang, "pending", seconds, "accepted, no result yet (orchestrator not wired)")
     if resp.status_code != 200:
         return Outcome(target, lang, "error", seconds, f"HTTP {resp.status_code}: {resp.text[:120]}")
     body = resp.json()
