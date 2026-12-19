@@ -2,39 +2,52 @@
 
 from __future__ import annotations
 
+import logging
+import shutil
+
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.concurrency import run_in_threadpool
 from sqlmodel import Session
 
+from app import orchestrator
 from app.config import Settings, get_settings
 from app.db import get_session, load_scan, recent_scans
 from app.errors import ApiError
 from app.intake import is_job_id, save_upload
 from app.models import Language, RecentScan, ScanResult
+from app.sandbox_runner import Runner, SandboxUnavailable, get_runner
+
+log = logging.getLogger("safegate")
 
 router = APIRouter(prefix="/api")
 
 RECENT_LIMIT = 20
 
 
-@router.post("/scan/file", status_code=202)
+@router.post("/scan/file", response_model=ScanResult)
 async def scan_file(
     file: UploadFile = File(...),
     lang: str = Form("en"),
     settings: Settings = Depends(get_settings),
-):
-    """Accept an upload and create the job folder (issue #5).
+    session: Session = Depends(get_session),
+    runner: Runner = Depends(get_runner),
+) -> ScanResult:
+    """Upload -> sandbox scan -> ScanResult (issues #5, #6; specs.md 6.3).
 
-    Until the orchestrator lands (issue #6) this answers 202 with the job id.
-    #6 replaces the return value with the full ScanResult (specs.md 6.3).
+    Blocking work (containers, LLM, DB) runs in a worker thread, off the event loop.
     """
     if lang not in {l.value for l in Language}:
         raise ApiError(400, "bad_language", "lang must be 'en' or 'ur'.")
     job = await save_upload(file, lang, settings)
-    return JSONResponse(
-        status_code=202,
-        content={"job_id": job.job_id, "status": "received", "file": job.display_name, "size": job.size},
-    )
+    try:
+        return await run_in_threadpool(orchestrator.scan_file, job, session, settings, runner)
+    except orchestrator.ScannerBusy:
+        shutil.rmtree(job.dir, ignore_errors=True)
+        raise ApiError(429, "busy", "The scanner is busy. Please try again in a minute.") from None
+    except SandboxUnavailable:
+        log.exception("sandbox unavailable")
+        shutil.rmtree(job.dir, ignore_errors=True)
+        raise ApiError(500, "scanner_unavailable", "The scanner is not available right now. Please try again later.") from None
 
 
 @router.get("/scan/{job_id}", response_model=ScanResult)

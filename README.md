@@ -27,12 +27,20 @@ docs/         architecture diagram, submission description, screenshots
 
 ## Setup
 
-To be completed during the build. The goal is one command:
+**Production (one VM, specs.md 11):** Caddy (HTTPS) → app (port 8000, never published) → sandbox containers.
 
 ```bash
-cp .env.example .env   # fill in the keys
-docker compose up -d
+cp .env.example .env                             # fill in the keys, DOMAIN and DOCKER_GID
+sudo install -d -o 1000 -g 1000 -m 750 /data     # once: jobs + SQLite database
+docker build -t safegate-sandbox:latest ./sandbox
+docker compose up -d --build                     # then open https://$DOMAIN/health
 ```
+
+`/data` is the same path on the host and in the app container, because the app starts
+sandboxes through the host's Docker socket and the host resolves the `-v /data/jobs/<id>`
+mount. Giving the app that socket is a known trade-off (specs.md 11): it is root on the host.
+Caddy keeps its certificates in the `caddy_data` volume; don't delete it, or rebuilds can
+hit Let's Encrypt rate limits.
 
 **Local development (no Docker):**
 
@@ -42,6 +50,13 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload # http://localhost:8000/health and /docs
 pytest                        # contract + API tests
+```
+
+**Sandbox image** (analyzes files with no network, as uid 1000):
+
+```bash
+docker build -t safegate-sandbox:latest ./sandbox
+pytest tests/test_sandbox_image.py -v   # skipped until the image exists
 ```
 
 **Rate limit:** 10 scans/min per client IP (`RATE_LIMIT_PER_MIN`). Behind Caddy the

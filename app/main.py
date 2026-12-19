@@ -27,6 +27,7 @@ log = logging.getLogger("safegate")
 
 # Multipart framing and form fields on top of the file itself.
 BODY_SLACK_BYTES = 64 * 1024
+ADMIN_TOKEN_MIN = 16
 
 
 @asynccontextmanager
@@ -46,8 +47,12 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    if settings.is_prod and settings.ADMIN_TOKEN == "change-me":
-        log.warning("ADMIN_TOKEN is still 'change-me': set a real token in .env")
+    # ADMIN_TOKEN guards the red team and rule endpoints: never run prod with the default.
+    if settings.is_prod and (settings.ADMIN_TOKEN == "change-me" or len(settings.ADMIN_TOKEN) < ADMIN_TOKEN_MIN):
+        raise RuntimeError(
+            f"ADMIN_TOKEN is the default or shorter than {ADMIN_TOKEN_MIN} chars: set a strong one in .env "
+            "(e.g. `openssl rand -hex 32`). Refusing to start with APP_ENV=prod."
+        )
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
