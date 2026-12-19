@@ -1,4 +1,4 @@
-"""Shared fixtures. Every test gets a fake sandbox (no Docker) and its own database file."""
+"""Shared fixtures. Every test gets a fake sandbox (no Docker), its own database file and no LLM keys."""
 
 from __future__ import annotations
 
@@ -71,6 +71,9 @@ class FakeSandbox:
 def sandbox(tmp_path, monkeypatch) -> FakeSandbox:
     """Fake sandbox + a throwaway DB for every test. Tests may override DB_URL themselves."""
     monkeypatch.setenv("DB_URL", f"sqlite:///{(tmp_path / 'autouse.db').as_posix()}")
+    # Never call a real LLM from tests, even if .env holds keys.
+    for key in ("GROQ_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(key, "")
     get_settings.cache_clear()
     fake = FakeSandbox()
     set_runner(fake)
