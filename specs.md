@@ -322,6 +322,11 @@ scorer's dedup merged that ID.
 - `redteam_rounds(id, started_at, samples, caught, missed, fp_rate, detection_rate, rules_added)`
 - `redteam_samples(id, round_id, technique, file_name, caught, finding_ids)`
 
+So GET /api/scan/{job_id} and WhatsApp replies can rebuild the full ScanResult, `scans` also
+holds JSON columns `explanation`, `disarm`, `checks_run`, `file_info`, `url_info`, `text_info`,
+and `findings` also holds `snippet` and `count`. Times are stored as UTC.
+Code: tables in `app/models.py`, `save_scan` / `load_scan` in `app/db.py`.
+
 ### 6.5 Contract freeze (issue #2)
 Pydantic models: `app/models.py`. Sample payloads: `docs/contracts/`
 (`evidence.file.json`, `scanresult.file.json`, `scanresult.url.json`,
