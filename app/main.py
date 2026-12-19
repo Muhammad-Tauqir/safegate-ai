@@ -15,35 +15,15 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import STATIC_DIR, get_settings
+from app.errors import ERROR_CODES, ApiError, error_response
+from app.routes import scan
+
+__all__ = ["ApiError", "app", "create_app"]
 
 log = logging.getLogger("safegate")
 
-# Default machine code and message for each status we return.
-ERROR_CODES: dict[int, tuple[str, str]] = {
-    400: ("bad_request", "The request is not valid."),
-    401: ("unauthorized", "A valid admin token is required."),
-    404: ("not_found", "Not found. Scan results and cleaned files expire after 60 minutes."),
-    405: ("method_not_allowed", "This method is not allowed here."),
-    413: ("file_too_large", "The file is too large."),
-    415: ("unsupported_type", "This file type is not supported."),
-    429: ("rate_limited", "Too many scans. Please wait a minute and try again."),
-    500: ("internal_error", "Something went wrong on our side. Please try again."),
-}
-
-
-class ApiError(Exception):
-    """Raise from any route: `raise ApiError(413, "file_too_large", "Max size is 10 MB.")`."""
-
-    def __init__(self, status: int, code: str | None = None, message: str | None = None):
-        default_code, default_msg = ERROR_CODES.get(status, ERROR_CODES[500])
-        self.status = status
-        self.code = code or default_code
-        self.message = message or default_msg
-        super().__init__(self.message)
-
-
-def error_response(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"error": code, "message": message})
+# Multipart framing and form fields on top of the file itself.
+BODY_SLACK_BYTES = 64 * 1024
 
 
 def create_app() -> FastAPI:
@@ -82,9 +62,20 @@ def create_app() -> FastAPI:
         code, msg = ERROR_CODES[500]
         return error_response(500, code, msg)
 
+    @app.middleware("http")
+    async def _reject_huge_bodies(request: Request, call_next):
+        # Refuse before the body is read when the client declares the size up front.
+        # Uploads without Content-Length are still capped while streaming in app/intake.py.
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > get_settings().max_upload_bytes + BODY_SLACK_BYTES:
+            return error_response(413, "file_too_large", f"The file is larger than {get_settings().MAX_UPLOAD_MB} MB.")
+        return await call_next(request)
+
     @app.get("/health")
     async def health() -> dict:
         return {"ok": True}
+
+    app.include_router(scan.router)
 
     # Static frontend last, so /api/* and /health are matched first.
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True, check_dir=False), name="static")
