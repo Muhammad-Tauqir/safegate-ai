@@ -1,2 +1,5 @@
 -r requirements.txt
 pytest>=8.0
+# Host tests for the YARA engine (sandbox/analyzers/yara_engine.py); the sandbox
+# image installs it from sandbox/requirements.txt.
+yara-python>=4.5,<5
