@@ -1,0 +1,54 @@
+# CD: after CI passes on main, deploy to the Oracle VM over SSH.
+# The SSH key can only run scripts/deploy.sh on the VM (forced command), so even a
+# leaked key cannot open a shell. Free: one short job per merge.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   DEPLOY_HOST         VM address, e.g. safegate-ai.duckdns.org
+#   DEPLOY_USER         ubuntu
+#   DEPLOY_SSH_KEY      private key whose public half is locked to the deploy script
+#   DEPLOY_KNOWN_HOSTS  the VM's SSH host key line, so the job only talks to our VM
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# The job needs no repository access at all.
+permissions: {}
+
+# Never two deploys at once; a newer one waits instead of cancelling a running one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only after a successful CI run for a push to main (not for PRs), or by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://safegate-ai.duckdns.org
+    steps:
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # StrictHostKeyChecking=yes: refuse any host whose key is not the pinned one.
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes \
+              -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "$DEPLOY_USER@$DEPLOY_HOST" deploy
+          rm -f ~/.ssh/deploy_key
