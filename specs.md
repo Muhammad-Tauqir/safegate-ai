@@ -324,6 +324,8 @@ scorer's dedup merged that ID.
 - `rules(id, name, kind[yara|heuristic], body, source[base|learned], status[active|rejected], fp_count, created_at)`
 - `redteam_rounds(id, started_at, samples, caught, missed, fp_rate, detection_rate, rules_added)`
 - `redteam_samples(id, round_id, technique, file_name, caught, finding_ids)`
+- `explanation_cache(id, content_key, language, evidence_hash, explanation, created_at)`: LLM
+  explanations by (sha256, lang) (8.12); code in `app/explain_cache.py`, warmed by `scripts/prewarm.py`
 
 So GET /api/scan/{job_id} and WhatsApp replies can rebuild the full ScanResult, `scans` also
 holds JSON columns `explanation`, `disarm`, `checks_run`, `file_info`, `url_info`, `text_info`,
