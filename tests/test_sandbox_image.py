@@ -141,6 +141,52 @@ def test_filetype_check_in_container(tmp_path, data, name, expected):
     assert ev.file.detected_mime
 
 
+# --- YARA engine and base rules in the real image (issue #18, specs.md 8.4) --------
+
+# Built from parts so no file in the repo holds the full EICAR test string (README).
+EICAR_MARKER = "-".join(["EICAR", "STANDARD", "ANTIVIRUS", "TEST", "FILE"])
+
+
+def test_eicar_file_gives_yara_match(tmp_path):
+    data = f"SafeGate test sample. Antivirus test marker: {EICAR_MARKER}\n".encode()
+    job = make_job(tmp_path, data, "eicar.txt")
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE)
+    assert r.returncode == 0, r.stderr
+    ev = Evidence.model_validate_json((job / "evidence.json").read_text(encoding="utf-8"))
+    hits = [f for f in ev.findings if f.id == "YARA_MATCH:EICAR_Test_File"]
+    assert len(hits) == 1 and (hits[0].category, hits[0].severity) == ("yara", "high")
+    assert "yara" in ev.checks_run
+
+
+def test_yara_matches_extracted_text_from_the_office_analyzer(tmp_path):
+    path = Path(__file__).resolve().parent.parent / "testdata" / "demo" / "hidden_white.docx"
+    job = make_job(tmp_path, path.read_bytes(), path.name)
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE)
+    assert r.returncode == 0, r.stderr
+    ev = Evidence.model_validate_json((job / "evidence.json").read_text(encoding="utf-8"))
+    hit = next((f for f in ev.findings if f.id == "YARA_MATCH:AI_Prompt_Injection_Phrases"), None)
+    assert hit is not None and hit.severity == "high" and "word/document.xml" in (hit.location or "")
+    assert "yara" in ev.checks_run
+
+
+def test_yara_matches_raw_pdf_javascript_marker(tmp_path):
+    data = b"%PDF-1.4\n<< /OpenAction << /S /JavaScript /JS (app.alert('hi')) >> >>\n%%EOF\n"
+    job = make_job(tmp_path, data, "js.pdf")
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE)
+    assert r.returncode == 0, r.stderr
+    ev = Evidence.model_validate_json((job / "evidence.json").read_text(encoding="utf-8"))
+    hits = [f for f in ev.findings if f.id == "YARA_MATCH:PDF_JavaScript_Marker"]
+    assert len(hits) == 1 and hits[0].location == "file content" and hits[0].severity == "high"
+
+
+def test_clean_text_has_no_yara_findings(tmp_path):
+    job = make_job(tmp_path, b"Quarterly report\nTotal: 100\n", "notes.txt")
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE)
+    assert r.returncode == 0, r.stderr
+    ev = Evidence.model_validate_json((job / "evidence.json").read_text(encoding="utf-8"))
+    assert "yara" in ev.checks_run and not [f for f in ev.findings if f.category == "yara"]
+
+
 # --- The orchestrator's DockerRunner against the real image (issue #6) ---------------
 
 def _runner(timeout: float = 30):
