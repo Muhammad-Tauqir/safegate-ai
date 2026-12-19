@@ -7,12 +7,14 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
 from app.config import Settings, get_settings
-from app.db import get_session, load_scan
+from app.db import get_session, load_scan, recent_scans
 from app.errors import ApiError
-from app.intake import save_upload
-from app.models import Language, ScanResult
+from app.intake import is_job_id, save_upload
+from app.models import Language, RecentScan, ScanResult
 
 router = APIRouter(prefix="/api")
+
+RECENT_LIMIT = 20
 
 
 @router.post("/scan/file", status_code=202)
@@ -38,7 +40,16 @@ async def scan_file(
 @router.get("/scan/{job_id}", response_model=ScanResult)
 def get_scan(job_id: str, session: Session = Depends(get_session)) -> ScanResult:
     """A finished scan, rebuilt from the DB, so it survives restarts (issue #8)."""
-    result = load_scan(session, job_id)
+    result = load_scan(session, job_id) if is_job_id(job_id) else None
     if result is None:
         raise ApiError(404)
     return result
+
+
+@router.get("/scans/recent", response_model=list[RecentScan])
+def get_recent_scans(session: Session = Depends(get_session)) -> list[RecentScan]:
+    """The last 20 scans for the home page (issue #9, F-DB-2).
+
+    No job ids, file names or hashes: a job id is the download link for someone's cleaned file.
+    """
+    return recent_scans(session, RECENT_LIMIT)
