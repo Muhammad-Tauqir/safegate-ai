@@ -6,6 +6,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -124,15 +125,31 @@ def test_category_and_title_are_canonical(job):
     assert (f["category"], f["title"], f["severity"]) == ("pdf", "PDF tries to launch a program", "critical")
 
 
-def test_time_budget_skips_remaining_checks(job):
+def test_time_budget_skips_remaining_checks(job, monkeypatch):
+    # Fake clock: the first check "takes" 1 s of a 0.5 s budget but returns at once, so the
+    # SIGALRM limit (Unix only) never fires and the test means the same on every OS.
+    clock = [0.0]
+    monkeypatch.setattr(analyze, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+
     def slow(ctx):
-        time.sleep(0.05)
+        clock[0] += 1.0
         return []
 
     ctx = analyze.build_context(job / "input")
-    found, checks_run, errors = analyze.run_checks(ctx, [("yara", slow), ("office", _ok)], budget=0.01)
+    found, checks_run, errors = analyze.run_checks(ctx, [("yara", slow), ("office", _ok)], budget=0.5)
     assert checks_run == ["yara"]
     assert found[0]["id"] == "PARSE_ERROR" and found[0]["location"] == "office"
+
+
+@pytest.mark.skipif(not hasattr(analyze.signal, "setitimer"), reason="SIGALRM is Unix only")
+def test_time_budget_cuts_off_the_running_check(job):
+    def hang(ctx):
+        time.sleep(5)
+
+    ctx = analyze.build_context(job / "input")
+    found, checks_run, _ = analyze.run_checks(ctx, [("yara", hang), ("office", _ok)], per_check=10, budget=0.2)
+    assert checks_run == []
+    assert [(f["location"], "CheckTimeout" in f["detail"]) for f in found] == [("yara", True), ("office", False)]
 
 
 @pytest.mark.skipif(not hasattr(analyze.signal, "setitimer"), reason="SIGALRM is Unix only")
