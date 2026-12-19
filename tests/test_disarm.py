@@ -308,7 +308,7 @@ def risky_pdf() -> bytes:
 
 
 def test_pdf_scripts_actions_and_attachments_removed(tmp_path):
-    import pikepdf
+    pikepdf = pytest.importorskip("pikepdf")
 
     cleaned, report = run_disarm(tmp_path, risky_pdf())
     assert report["output"] == "cleaned.pdf"
