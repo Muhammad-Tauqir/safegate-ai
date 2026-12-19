@@ -47,3 +47,18 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -ra
+
+      # Deploy files: the compose file must parse and the app image must build and answer
+      # /health, so a broken Dockerfile is caught here and not on the VM.
+      - name: Check docker-compose.yml
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+      - name: Build and smoke-test app image
+        run: |
+          docker build -t safegate-app:ci .
+          docker run -d --name app -p 8000:8000 -e DATA_DIR=/tmp/data -e DB_URL=sqlite:////tmp/data/safegate.db \
+            --read-only --tmpfs /tmp safegate-app:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 1; done
+          docker logs app; exit 1
