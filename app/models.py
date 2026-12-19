@@ -15,7 +15,7 @@ from enum import Enum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import JSON, Column, DateTime, TypeDecorator
+from sqlalchemy import JSON, Column, DateTime, TypeDecorator, UniqueConstraint
 from sqlmodel import Field as DBField
 from sqlmodel import SQLModel
 
@@ -297,3 +297,23 @@ class RedteamSample(SQLModel, table=True):
     file_name: str
     caught: bool
     finding_ids: list | None = _json_col()
+
+
+class ExplanationCacheRow(SQLModel, table=True):
+    """A finished LLM explanation, keyed by (content key, language) (specs.md 8.12, issue #13).
+
+    The content key is the file's sha256 (or a hash of a URL / message). `evidence_hash`
+    pins the verdict and findings the explanation was written for: if a learned rule later
+    changes what a file triggers, the old explanation no longer matches and is rewritten.
+    Code: app/explain_cache.py.
+    """
+
+    __tablename__ = "explanation_cache"
+    __table_args__ = (UniqueConstraint("content_key", "language"),)
+
+    id: int | None = DBField(default=None, primary_key=True)
+    content_key: str = DBField(index=True)
+    language: str
+    evidence_hash: str
+    explanation: dict | None = _json_col()
+    created_at: datetime = _time_col()
