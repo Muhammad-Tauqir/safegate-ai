@@ -14,6 +14,7 @@ For OOXML (docx/docm/xlsx/xlsm/pptx) it also reads the package in memory, never 
 (the root is read-only, /tmp is 64 MB), and leaves for later checks in ctx.shared:
 text_parts, runs (with colour/size/hidden formatting), comments and metadata (see base.py).
 XML is parsed directly, so .docm works and text boxes, headers and footers are included.
+Run formatting includes document defaults and paragraph/character styles (word/styles.xml).
 Legacy .doc/.xls: macro check only.
 """
 
@@ -150,41 +151,103 @@ def metadata(z: zipfile.ZipFile, names: list[str]) -> list[tuple[str, str]]:
             if el.tag in CORE_FIELDS and el.text and el.text.strip()]
 
 
-def _run_props(r: ET.Element) -> dict:
-    rpr = r.find(f"{W}rPr")
-    props = {"color": None, "size_pt": None, "vanish": False, "shaded": False}
+ON_OFF_FALSE = {"0", "false", "off"}
+STYLE_DEPTH_MAX = 20  # basedOn chains longer than this are cut (and loops cannot hang)
+
+
+def _rpr_partial(rpr: ET.Element | None) -> dict:
+    """Only the formatting this w:rPr sets, so styles and direct formatting can be layered."""
+    out: dict = {}
     if rpr is None:
-        return props
+        return out
     color = rpr.find(f"{W}color")
     if color is not None:
-        props["color"] = (color.get(f"{W}val") or "").upper()
+        out["color"] = (color.get(f"{W}val") or "").upper()
     sz = rpr.find(f"{W}sz")
     if sz is not None and (sz.get(f"{W}val") or "").isdigit():
-        props["size_pt"] = int(sz.get(f"{W}val")) / 2  # half-points
+        out["size_pt"] = int(sz.get(f"{W}val")) / 2  # half-points
     vanish = rpr.find(f"{W}vanish")
-    if vanish is not None and vanish.get(f"{W}val", "true") not in {"0", "false", "off"}:
-        props["vanish"] = True
+    if vanish is not None:
+        out["vanish"] = vanish.get(f"{W}val", "true") not in ON_OFF_FALSE
     shd, hl = rpr.find(f"{W}shd"), rpr.find(f"{W}highlight")
-    fill = (shd.get(f"{W}fill") or "").upper() if shd is not None else ""
-    if (fill and fill not in {"AUTO", "FFFFFF"}) or (hl is not None and hl.get(f"{W}val") not in {None, "none", "white"}):
-        props["shaded"] = True
+    if shd is not None or hl is not None:
+        fill = (shd.get(f"{W}fill") or "").upper() if shd is not None else ""
+        out["shaded"] = bool((fill and fill not in {"AUTO", "FFFFFF"})
+                             or (hl is not None and hl.get(f"{W}val") not in {None, "none", "white"}))
+    return out
+
+
+class Styles:
+    """word/styles.xml: run formatting from document defaults and paragraph/character styles."""
+
+    def __init__(self, root: ET.Element | None = None):
+        self.defaults: dict = {}
+        self.styles: dict[str, tuple[dict, str | None]] = {}
+        self.default_para: str | None = None
+        if root is None:
+            return
+        self.defaults = _rpr_partial(root.find(f"{W}docDefaults/{W}rPrDefault/{W}rPr"))
+        for st in root.iter(f"{W}style"):
+            sid = st.get(f"{W}styleId")
+            if not sid:
+                continue
+            based = st.find(f"{W}basedOn")
+            self.styles[sid] = (_rpr_partial(st.find(f"{W}rPr")), based.get(f"{W}val") if based is not None else None)
+            if st.get(f"{W}type") == "paragraph" and st.get(f"{W}default") in {"1", "true", "on"}:
+                self.default_para = sid
+
+    def chain(self, sid: str | None) -> dict:
+        layers, seen = [], set()
+        while sid and sid in self.styles and sid not in seen and len(seen) < STYLE_DEPTH_MAX:
+            seen.add(sid)
+            props, sid = self.styles[sid]
+            layers.append(props)
+        out: dict = {}
+        for layer in reversed(layers):  # base style first, the named style wins
+            out.update(layer)
+        return out
+
+    def para_props(self, p: ET.Element | None) -> dict:
+        ps = p.find(f"{W}pPr/{W}pStyle") if p is not None else None
+        sid = ps.get(f"{W}val") if ps is not None else self.default_para
+        return {**self.defaults, **self.chain(sid)}
+
+
+NO_STYLES = Styles()
+
+
+def _run_props(r: ET.Element, styles: Styles = NO_STYLES, para: dict | None = None) -> dict:
+    """Effective formatting: document defaults < paragraph style < character style < direct."""
+    props = {"color": None, "size_pt": None, "vanish": False, "shaded": False}
+    props.update(styles.defaults if para is None else para)
+    rpr = r.find(f"{W}rPr")
+    rs = rpr.find(f"{W}rStyle") if rpr is not None else None
+    if rs is not None:
+        props.update(styles.chain(rs.get(f"{W}val")))
+    props.update(_rpr_partial(rpr))
     return props
+
+
+def word_styles(z: zipfile.ZipFile, names: list[str]) -> Styles:
+    return Styles(_xml(z, "word/styles.xml")) if "word/styles.xml" in names else NO_STYLES
 
 
 def word_text(z: zipfile.ZipFile, names: list[str]) -> tuple[list, list]:
     """Runs (with formatting) and paragraph text from body, text boxes, headers, footers, notes."""
+    styles = word_styles(z, names)
     runs: list[tuple[str, str, dict]] = []
     parts: list[tuple[str, str]] = []
     for name in sorted(n for n in names if WORD_TEXT_PARTS.fullmatch(n)):
         root = _xml(z, name)
         for i, p in enumerate(root.iter(f"{W}p"), 1):
             loc = f"{name}, paragraph {i}"
+            para = styles.para_props(p)
             texts = []
             for r in p.findall(f"{W}r") + p.findall(f"{W}hyperlink/{W}r"):
                 # direct w:t only: a text box inside this run is its own w:p, read separately
                 t = "".join(x.text or "" for x in r.findall(f"{W}t"))
                 if t:
-                    runs.append((loc, t, _run_props(r)))
+                    runs.append((loc, t, _run_props(r, styles, para)))
                     texts.append(t)
             if texts:
                 parts.append((loc, "".join(texts)))
