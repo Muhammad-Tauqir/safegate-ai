@@ -1,0 +1,173 @@
+{
+  "_comment": "Template explanations (specs.md 8.12, issue #28). Used when the LLM is down, slow, or its answer fails validation. One reason + one action per finding ID, English and Urdu. tests/test_explainer.py checks every ID in app/findings.py is here. Never say a file is safe.",
+  "summary": {
+    "HIGH_RISK": {
+      "en": "This file shows strong signs of being dangerous.",
+      "ur": "اس فائل میں خطرے کی واضح نشانیاں ملی ہیں۔"
+    },
+    "SUSPICIOUS": {
+      "en": "This file has some warning signs. Be careful with it.",
+      "ur": "اس فائل میں کچھ مشکوک نشانیاں ملی ہیں۔ احتیاط کریں۔"
+    },
+    "NO_THREATS_FOUND": {
+      "en": "The checks that ran found no threats in this file. Still use normal caution.",
+      "ur": "چلائے گئے چیکس میں اس فائل میں کوئی خطرہ نہیں ملا۔ پھر بھی عام احتیاط برتیں۔"
+    }
+  },
+  "no_reasons": {
+    "en": "No risky content was found by the checks that ran.",
+    "ur": "چلائے گئے چیکس میں کوئی خطرناک چیز نہیں ملی۔"
+  },
+  "verdict_actions": {
+    "HIGH_RISK": {
+      "en": "Do not open the original file. Delete it, or ask the sender to confirm they sent it.",
+      "ur": "اصل فائل نہ کھولیں۔ اسے ڈیلیٹ کر دیں، یا بھیجنے والے سے تصدیق کریں۔"
+    },
+    "SUSPICIOUS": {
+      "en": "Open it only if you trust the sender, and use the cleaned copy if one is offered.",
+      "ur": "اسے صرف تب کھولیں جب آپ کو بھیجنے والے پر بھروسہ ہو، اور اگر صاف شدہ کاپی دستیاب ہو تو وہی استعمال کریں۔"
+    },
+    "NO_THREATS_FOUND": {
+      "en": "Stay careful with files from people you do not know.",
+      "ur": "نامعلوم لوگوں کی فائلوں کے ساتھ محتاط رہیں۔"
+    }
+  },
+  "findings": {
+    "TYPE_MISMATCH": {
+      "en": {"reason": "The file's name says one type, but its contents are a different type.", "action": "Do not open it: a file pretending to be another type is a common trick."},
+      "ur": {"reason": "فائل کا نام ایک قسم بتاتا ہے، مگر اس کے اندر کا مواد کسی اور قسم کا ہے۔", "action": "اسے نہ کھولیں: دوسری قسم کی فائل ظاہر کرنا ایک عام دھوکا ہے۔"}
+    },
+    "DOUBLE_EXTENSION": {
+      "en": {"reason": "The name has two extensions, such as .pdf.exe, to hide what the file really is.", "action": "Delete it: double extensions are used to disguise programs."},
+      "ur": {"reason": "نام میں دو ایکسٹینشن ہیں، جیسے ‎.pdf.exe‎، تاکہ فائل کی اصل قسم چھپائی جا سکے۔", "action": "اسے ڈیلیٹ کر دیں: دوہری ایکسٹینشن پروگرام چھپانے کے لیے استعمال ہوتی ہے۔"}
+    },
+    "EXECUTABLE_CONTENT": {
+      "en": {"reason": "The file contains a program that could run on your device.", "action": "Never run it unless you were expecting a program from someone you trust."},
+      "ur": {"reason": "اس فائل میں ایک پروگرام ہے جو آپ کے آلے پر چل سکتا ہے۔", "action": "اسے کبھی نہ چلائیں، جب تک آپ کسی قابلِ بھروسہ شخص سے پروگرام کی توقع نہ کر رہے ہوں۔"}
+    },
+    "YARA_MATCH:": {
+      "en": {"reason": "The file matches a known pattern used in risky files.", "action": "Treat the file with caution and do not open it on an important device."},
+      "ur": {"reason": "یہ فائل خطرناک فائلوں میں پائے جانے والے ایک معلوم پیٹرن سے ملتی ہے۔", "action": "فائل کے ساتھ احتیاط کریں اور اسے کسی اہم آلے پر نہ کھولیں۔"}
+    },
+    "VBA_MACRO_PRESENT": {
+      "en": {"reason": "The document contains macros, small programs inside the file.", "action": "Do not click \"Enable content\" or \"Enable macros\" when you open it."},
+      "ur": {"reason": "دستاویز میں میکروز ہیں، یعنی فائل کے اندر چھوٹے پروگرام۔", "action": "کھولتے وقت \"Enable content\" یا \"Enable macros\" پر کلک نہ کریں۔"}
+    },
+    "VBA_AUTOEXEC": {
+      "en": {"reason": "A macro is set to run by itself as soon as the document is opened.", "action": "Do not enable macros; use the cleaned copy instead."},
+      "ur": {"reason": "ایک میکرو اس طرح بنایا گیا ہے کہ دستاویز کھلتے ہی خود چل جائے۔", "action": "میکروز فعال نہ کریں؛ اس کی بجائے صاف شدہ کاپی استعمال کریں۔"}
+    },
+    "VBA_SUSPICIOUS_KEYWORD": {
+      "en": {"reason": "A macro uses commands that can run programs or download files.", "action": "Do not enable macros in this document."},
+      "ur": {"reason": "ایک میکرو ایسی کمانڈز استعمال کرتا ہے جو پروگرام چلا سکتی ہیں یا فائلیں ڈاؤن لوڈ کر سکتی ہیں۔", "action": "اس دستاویز میں میکروز فعال نہ کریں۔"}
+    },
+    "OFFICE_EXTERNAL_LINK": {
+      "en": {"reason": "The document loads content from the internet when it is opened.", "action": "Open it only offline, or use the cleaned copy."},
+      "ur": {"reason": "دستاویز کھلتے وقت انٹرنیٹ سے مواد لوڈ کرتی ہے۔", "action": "اسے صرف آف لائن کھولیں، یا صاف شدہ کاپی استعمال کریں۔"}
+    },
+    "PDF_JAVASCRIPT": {
+      "en": {"reason": "The PDF contains JavaScript code, which normal documents do not need.", "action": "Use the cleaned copy, or open the PDF in a viewer with JavaScript turned off."},
+      "ur": {"reason": "اس پی ڈی ایف میں جاوا اسکرپٹ کوڈ ہے، جس کی عام دستاویزات کو ضرورت نہیں ہوتی۔", "action": "صاف شدہ کاپی استعمال کریں، یا پی ڈی ایف ایسے ویور میں کھولیں جس میں جاوا اسکرپٹ بند ہو۔"}
+    },
+    "PDF_OPENACTION": {
+      "en": {"reason": "The PDF is set to do something automatically when it is opened.", "action": "Use the cleaned copy, which has the automatic action removed."},
+      "ur": {"reason": "پی ڈی ایف اس طرح بنی ہے کہ کھلتے ہی خود کوئی کام کرے۔", "action": "صاف شدہ کاپی استعمال کریں، جس سے یہ خودکار عمل ہٹا دیا گیا ہے۔"}
+    },
+    "PDF_LAUNCH": {
+      "en": {"reason": "The PDF tries to start another program on your device.", "action": "Do not open it. Delete it."},
+      "ur": {"reason": "پی ڈی ایف آپ کے آلے پر کوئی دوسرا پروگرام چلانے کی کوشش کرتی ہے۔", "action": "اسے نہ کھولیں۔ ڈیلیٹ کر دیں۔"}
+    },
+    "PDF_EMBEDDED_FILE": {
+      "en": {"reason": "Another file is hidden inside the PDF.", "action": "Do not open attachments inside the PDF; use the cleaned copy."},
+      "ur": {"reason": "پی ڈی ایف کے اندر ایک اور فائل چھپی ہوئی ہے۔", "action": "پی ڈی ایف کے اندر موجود منسلک فائلیں نہ کھولیں؛ صاف شدہ کاپی استعمال کریں۔"}
+    },
+    "HIDDEN_TEXT_COLOR": {
+      "en": {"reason": "Some text is hidden, for example white text on a white page, so you cannot see it.", "action": "Use the cleaned copy, which has the hidden text removed."},
+      "ur": {"reason": "کچھ متن چھپایا گیا ہے، مثلاً سفید صفحے پر سفید متن، تاکہ آپ اسے نہ دیکھ سکیں۔", "action": "صاف شدہ کاپی استعمال کریں، جس سے چھپا ہوا متن ہٹا دیا گیا ہے۔"}
+    },
+    "HIDDEN_TEXT_TINY": {
+      "en": {"reason": "Some text is so small that you cannot read it, but computers and AI tools can.", "action": "Use the cleaned copy before sharing the file with an AI tool."},
+      "ur": {"reason": "کچھ متن اتنا چھوٹا ہے کہ آپ اسے پڑھ نہیں سکتے، مگر کمپیوٹر اور اے آئی ٹولز پڑھ سکتے ہیں۔", "action": "فائل کسی اے آئی ٹول کو دینے سے پہلے صاف شدہ کاپی استعمال کریں۔"}
+    },
+    "ZERO_WIDTH_CHARS": {
+      "en": {"reason": "The text contains invisible characters that can hide or disguise words.", "action": "Do not copy text from this file into forms or AI tools without checking it."},
+      "ur": {"reason": "متن میں نظر نہ آنے والے حروف ہیں جو الفاظ کو چھپا یا بدل سکتے ہیں۔", "action": "اس فائل کا متن جانچے بغیر فارموں یا اے آئی ٹولز میں کاپی نہ کریں۔"}
+    },
+    "HIDDEN_COMMENT": {
+      "en": {"reason": "The document has comments that are not shown on the page.", "action": "Check the comments before sharing the file, or use the cleaned copy."},
+      "ur": {"reason": "دستاویز میں ایسے تبصرے ہیں جو صفحے پر نظر نہیں آتے۔", "action": "فائل شیئر کرنے سے پہلے تبصرے دیکھ لیں، یا صاف شدہ کاپی استعمال کریں۔"}
+    },
+    "SUSPICIOUS_METADATA": {
+      "en": {"reason": "The file's hidden properties, such as author or comments, contain unusual text.", "action": "Be careful if you share this file with AI tools."},
+      "ur": {"reason": "فائل کی چھپی ہوئی معلومات، جیسے مصنف یا تبصرے، میں غیر معمولی متن ہے۔", "action": "یہ فائل اے آئی ٹولز کو دیتے وقت محتاط رہیں۔"}
+    },
+    "PROMPT_INJECTION": {
+      "en": {"reason": "The file contains instructions aimed at AI tools, trying to change what they do.", "action": "Do not give this file to an AI assistant or AI screening tool."},
+      "ur": {"reason": "فائل میں اے آئی ٹولز کے لیے ہدایات ہیں جو ان کا کام بدلنے کی کوشش کرتی ہیں۔", "action": "یہ فائل کسی اے آئی اسسٹنٹ یا اے آئی اسکریننگ ٹول کو نہ دیں۔"}
+    },
+    "PROMPT_INJECTION_HIDDEN": {
+      "en": {"reason": "Hidden text in the file gives instructions to AI tools, which you cannot see.", "action": "Do not give the original file to an AI tool; use the cleaned copy."},
+      "ur": {"reason": "فائل میں چھپا ہوا متن اے آئی ٹولز کو ہدایات دیتا ہے، جو آپ کو نظر نہیں آتیں۔", "action": "اصل فائل کسی اے آئی ٹول کو نہ دیں؛ صاف شدہ کاپی استعمال کریں۔"}
+    },
+    "LOOKALIKE_DOMAIN": {
+      "en": {"reason": "The website name is made to look like a well-known brand, but it is a different site.", "action": "Do not enter any details. Type the real website address yourself."},
+      "ur": {"reason": "ویب سائٹ کا نام ایک مشہور برانڈ جیسا بنایا گیا ہے، مگر یہ کوئی اور سائٹ ہے۔", "action": "کوئی معلومات درج نہ کریں۔ اصل ویب سائٹ کا پتہ خود لکھیں۔"}
+    },
+    "BRAND_IN_URL": {
+      "en": {"reason": "A brand name appears in the link, but the website does not belong to that brand.", "action": "Do not log in or pay through this link."},
+      "ur": {"reason": "لنک میں ایک برانڈ کا نام ہے، مگر ویب سائٹ اس برانڈ کی نہیں ہے۔", "action": "اس لنک کے ذریعے لاگ ان یا ادائیگی نہ کریں۔"}
+    },
+    "PUNYCODE_DOMAIN": {
+      "en": {"reason": "The website name uses look-alike letters from other alphabets to imitate a real name.", "action": "Do not trust this link; type the real address yourself."},
+      "ur": {"reason": "ویب سائٹ کے نام میں دوسری زبانوں کے ملتے جلتے حروف ہیں تاکہ اصل نام کی نقل لگے۔", "action": "اس لنک پر بھروسہ نہ کریں؛ اصل پتہ خود لکھیں۔"}
+    },
+    "NEW_DOMAIN": {
+      "en": {"reason": "The website was registered only recently, which is common for scam sites.", "action": "Be very careful and do not share personal details."},
+      "ur": {"reason": "یہ ویب سائٹ حال ہی میں بنی ہے، جو فراڈ سائٹس میں عام ہے۔", "action": "بہت احتیاط کریں اور ذاتی معلومات نہ دیں۔"}
+    },
+    "WHOIS_UNAVAILABLE": {
+      "en": {"reason": "We could not check how old the website is.", "action": "Be careful if you do not know this website."},
+      "ur": {"reason": "ہم یہ معلوم نہیں کر سکے کہ ویب سائٹ کتنی پرانی ہے۔", "action": "اگر آپ اس ویب سائٹ کو نہیں جانتے تو محتاط رہیں۔"}
+    },
+    "SHORTENED_URL": {
+      "en": {"reason": "The link is shortened, which hides where it really goes.", "action": "Check where the link leads before opening it."},
+      "ur": {"reason": "لنک مختصر کیا گیا ہے، جس سے اس کی اصل منزل چھپ جاتی ہے۔", "action": "کھولنے سے پہلے دیکھ لیں کہ لنک کہاں جاتا ہے۔"}
+    },
+    "REDIRECT_BLOCKED": {
+      "en": {"reason": "The link tries to send you to a private or internal network address.", "action": "Do not open this link."},
+      "ur": {"reason": "لنک آپ کو کسی نجی یا اندرونی نیٹ ورک ایڈریس پر بھیجنے کی کوشش کرتا ہے۔", "action": "یہ لنک نہ کھولیں۔"}
+    },
+    "NO_HTTPS": {
+      "en": {"reason": "The link is not encrypted (no HTTPS), so others could see what you send.", "action": "Never enter passwords or payment details on this site."},
+      "ur": {"reason": "لنک محفوظ کنکشن (HTTPS) استعمال نہیں کرتا، اس لیے دوسرے آپ کا بھیجا ہوا ڈیٹا دیکھ سکتے ہیں۔", "action": "اس سائٹ پر کبھی پاس ورڈ یا ادائیگی کی معلومات درج نہ کریں۔"}
+    },
+    "IP_URL": {
+      "en": {"reason": "The link uses a raw number address instead of a website name.", "action": "Be careful: real companies rarely use links like this."},
+      "ur": {"reason": "لنک میں ویب سائٹ کے نام کی بجائے صرف نمبروں والا پتہ ہے۔", "action": "محتاط رہیں: اصل کمپنیاں ایسے لنک کم ہی استعمال کرتی ہیں۔"}
+    },
+    "SCAM_CREDENTIAL_REQUEST": {
+      "en": {"reason": "The message asks for an OTP, PIN, CNIC or password.", "action": "Never share your OTP, PIN or password with anyone, even if they claim to be your bank."},
+      "ur": {"reason": "پیغام میں او ٹی پی، پن، شناختی کارڈ نمبر یا پاس ورڈ مانگا گیا ہے۔", "action": "اپنا او ٹی پی، پن یا پاس ورڈ کبھی کسی کو نہ بتائیں، چاہے وہ خود کو بینک کا نمائندہ کہے۔"}
+    },
+    "SCAM_PRIZE": {
+      "en": {"reason": "The message promises a prize or money, a common scam trick.", "action": "Ignore prize messages you did not enter for."},
+      "ur": {"reason": "پیغام میں انعام یا رقم کا وعدہ ہے، جو فراڈ کا ایک عام طریقہ ہے۔", "action": "ایسے انعامی پیغامات کو نظر انداز کریں جن میں آپ نے حصہ نہیں لیا۔"}
+    },
+    "SCAM_AUTHORITY": {
+      "en": {"reason": "The message claims to be from a bank or government office.", "action": "Contact the bank or office yourself using their official number."},
+      "ur": {"reason": "پیغام میں دعویٰ ہے کہ یہ کسی بینک یا سرکاری ادارے کی طرف سے ہے۔", "action": "بینک یا ادارے سے ان کے سرکاری نمبر پر خود رابطہ کریں۔"}
+    },
+    "SCAM_URGENCY": {
+      "en": {"reason": "The message pressures you to act quickly.", "action": "Take your time: real organisations do not rush you like this."},
+      "ur": {"reason": "پیغام آپ پر جلدی کرنے کا دباؤ ڈالتا ہے۔", "action": "جلدی نہ کریں: اصل ادارے اس طرح دباؤ نہیں ڈالتے۔"}
+    },
+    "SCAM_LLM_FLAG": {
+      "en": {"reason": "An AI review found tactics often used in scam messages.", "action": "Do not reply or click links until you have checked who sent it."},
+      "ur": {"reason": "اے آئی جائزے میں فراڈ پیغامات میں استعمال ہونے والے طریقے ملے۔", "action": "بھیجنے والے کی تصدیق کیے بغیر جواب نہ دیں اور لنک نہ کھولیں۔"}
+    },
+    "PARSE_ERROR": {
+      "en": {"reason": "Part of the file could not be checked.", "action": "Be careful: the parts we could not check may hide risks."},
+      "ur": {"reason": "فائل کا کچھ حصہ جانچا نہیں جا سکا۔", "action": "محتاط رہیں: جو حصے جانچے نہیں جا سکے ان میں خطرہ چھپا ہو سکتا ہے۔"}
+    }
+  }
+}

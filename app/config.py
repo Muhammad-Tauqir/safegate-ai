@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = ""
     LLM_TIMEOUT_S: float = 12
+    # Whole explainer budget across both providers (#27): 12 s + 12 s would break the 15 s scan.
+    LLM_BUDGET_S: float = 6
+    # Asked first for Urdu. Groq: gemini-3.8-flash gave 503/504 in testing (20 Dec); switch if Groq's Urdu is weak.
+    LLM_URDU_PRIMARY: str = "groq"
 
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
