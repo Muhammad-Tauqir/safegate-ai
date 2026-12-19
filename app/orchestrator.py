@@ -1,6 +1,6 @@
 """Orchestrator: one uploaded file -> ScanResult (specs.md 3, 8.13; issue #6).
 
-    analyze (sandbox) -> score -> disarm + re-scan (sandbox) -> explain -> persist -> respond
+    analyze (sandbox) -> score -> disarm + re-scan (sandbox) -> explain (cached) -> persist -> respond
 
 Every sandbox step runs in its own hardened container (app/sandbox_runner.py) and is
 killed after SANDBOX_TIMEOUT_S. A timeout or a crash becomes a PARSE_ERROR finding,
@@ -28,6 +28,7 @@ from sqlmodel import Session
 
 from app.config import Settings
 from app.db import save_scan
+from app.explain_cache import explain_cached, file_key
 from app.findings import is_known, lookup
 from app.intake import Job, hand_to_sandbox
 from app.models import (
@@ -300,7 +301,11 @@ def scan_file(job: Job, session: Session, settings: Settings,
         scored = score_findings(findings, settings)
         disarm = disarm_and_rescan(job, file, scored.findings, scored.verdict, runner, settings)
 
-    explanation = _explain(explain or basic_explanation, scored.verdict, scored.score, scored.findings, job.lang)
+    # Same file + same evidence + same language -> the stored LLM explanation (demo files, #13).
+    explanation = explain_cached(
+        session, file_key(job.sha256), job.lang, scored.verdict, scored.score, scored.findings,
+        lambda: _explain(explain or basic_explanation, scored.verdict, scored.score, scored.findings, job.lang),
+    )
     result = ScanResult(
         job_id=job.job_id,
         type=ScanType.file,

@@ -340,3 +340,42 @@ def test_analyzer_exit_code_is_returned_not_raised(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, b"", b"oops"))
     result = DockerRunner(get_settings()).run(tmp_path / "j", ["x"], "analyze")
     assert result.returncode == 1 and not result.timed_out and result.stderr == "oops"
+
+
+# --- explanation cache (#13) -------------------------------------------------
+
+
+def test_second_scan_of_same_file_uses_cached_llm_explanation(client, sandbox, monkeypatch):
+    from app.models import Explanation
+
+    sandbox.handlers["analyze"] = analyze_with(HIDDEN_INJECTION)
+    calls = []
+
+    def llm(verdict, score, findings, lang):
+        calls.append(lang)
+        return Explanation(language=lang, summary="LLM says hidden instructions.", reasons=["r"],
+                           actions=["a"], source="llm")
+
+    monkeypatch.setattr(orchestrator, "basic_explanation", llm)
+    first = upload(client).json()
+    second = upload(client).json()
+    assert first["job_id"] != second["job_id"]
+    assert first["explanation"] == second["explanation"] and second["explanation"]["source"] == "llm"
+    assert calls == ["en"]  # the LLM ran once
+
+    upload(client, lang="ur")
+    assert calls == ["en", "ur"]  # cached per language
+
+
+def test_template_explanations_are_not_cached(client, sandbox, monkeypatch):
+    calls = []
+    real = orchestrator.basic_explanation
+
+    def counting(*args):
+        calls.append(1)
+        return real(*args)
+
+    monkeypatch.setattr(orchestrator, "basic_explanation", counting)
+    upload(client)
+    upload(client)
+    assert len(calls) == 2
