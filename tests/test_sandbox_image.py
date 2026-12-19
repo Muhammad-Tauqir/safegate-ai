@@ -286,3 +286,16 @@ def test_office_disarm_end_to_end(tmp_path, monkeypatch, folder, name, before):
         dl = client.get(disarm["download_url"])
     assert dl.status_code == 200 and dl.content[:2] == b"PK"
     assert b"vbaProject" not in dl.content
+
+
+@pytest.mark.parametrize("builder,output", [("risky_pdf", "cleaned.pdf"), ("styled_docx", "cleaned.docx")])
+def test_disarm_script_in_container(tmp_path, builder, output):
+    """disarm.py runs hardened (read-only root, no network, uid 1000) and writes its outputs."""
+    from tests import test_disarm
+
+    job = make_job(tmp_path, getattr(test_disarm, builder)(), "x")
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE, "python", "-I", "/app/disarm.py", "/job/input", "/job")
+    assert r.returncode == 0, r.stderr
+    report = json.loads((job / "disarm.json").read_text(encoding="utf-8"))
+    assert report["output"] == output and report["removed"]
+    assert (job / output).stat().st_size > 0

@@ -173,11 +173,12 @@ def test_white_run_on_dark_shading_is_kept(tmp_path):
 # --- refusals and zip bombs ------------------------------------------------------
 
 
-def test_pdf_and_non_office_zip_are_unsupported(tmp_path):
-    (tmp_path / "input").write_bytes(b"%PDF-1.7\n")
-    assert disarm.main(["disarm.py", str(tmp_path / "input"), str(tmp_path)]) == 3
-    (tmp_path / "input").write_bytes(package({"a.txt": "hi"}))
-    assert disarm.main(["disarm.py", str(tmp_path / "input"), str(tmp_path)]) == 3
+def test_non_office_zip_and_text_are_unsupported(tmp_path):
+    for data in (package({"a.txt": "hi"}), b"just text"):
+        (tmp_path / "input").write_bytes(data)
+        assert disarm.main(["disarm.py", str(tmp_path / "input"), str(tmp_path)]) == 3
+    (tmp_path / "input").write_bytes(b"%PDF-1.7\nbroken")
+    assert disarm.main(["disarm.py", str(tmp_path / "input"), str(tmp_path)]) == 1
     assert not list(tmp_path.glob("cleaned.*"))
 
 
@@ -199,3 +200,138 @@ def test_zip_bomb_by_total_and_count_is_refused(monkeypatch):
     monkeypatch.setattr(disarm, "FILES_MAX", 5)
     with pytest.raises(disarm.ZipBomb, match="parts"):
         disarm.disarm_office(package(files))
+
+
+# --- formatting from styles -----------------------------------------------------
+
+STYLES = (f'<w:styles xmlns:w="{W_NS}">'
+          '<w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>'
+          '<w:style w:type="character" w:styleId="Ghost"><w:rPr><w:color w:val="FFFFFF"/></w:rPr></w:style>'
+          '<w:style w:type="character" w:styleId="Ghost2"><w:basedOn w:val="Ghost"/></w:style>'
+          '<w:style w:type="paragraph" w:styleId="Fine"><w:rPr><w:sz w:val="2"/></w:rPr></w:style>'
+          '<w:style w:type="paragraph" w:styleId="Loop"><w:basedOn w:val="Loop"/></w:style></w:styles>')
+
+
+def styled_docx() -> bytes:
+    return package({"[Content_Types].xml": content_types(DOCX_MAIN), "word/styles.xml": STYLES,
+                    "word/document.xml": word_doc(
+                        "<w:p>" + run_xml("Visible invoice text") + "</w:p>"
+                        "<w:p>" + run_xml(INJ, '<w:rStyle w:val="Ghost2"/>') + "</w:p>"
+                        '<w:p><w:pPr><w:pStyle w:val="Fine"/></w:pPr>' + run_xml("tiny note") + "</w:p>"
+                        '<w:p><w:pPr><w:pStyle w:val="Loop"/></w:pPr>' + run_xml("loop style is fine") + "</w:p>"
+                        '<w:p><w:pPr><w:pStyle w:val="Fine"/></w:pPr>'
+                        + run_xml("big again", '<w:sz w:val="24"/>') + "</w:p>")})
+
+
+def test_style_hidden_text_is_detected_and_removed(tmp_path):
+    data = styled_docx()
+    _, findings = analyze_text(data)
+    assert {"HIDDEN_TEXT_COLOR", "HIDDEN_TEXT_TINY", "PROMPT_INJECTION_HIDDEN"} <= ids(findings)
+
+    cleaned, report = run_disarm(tmp_path, data)
+    assert report["removed"] == ["hidden text"]
+    c, findings = analyze_text(cleaned)
+    assert not blocking(findings) and not ids(findings) & {"HIDDEN_TEXT_COLOR", "HIDDEN_TEXT_TINY"}
+    kept = " ".join(t for _, t in c.shared["text_parts"])
+    assert "Visible invoice text" in kept and "loop style is fine" in kept and "big again" in kept
+    assert "tiny note" not in kept and "Ignore" not in kept
+
+
+# --- hidden spreadsheet sheets ------------------------------------------------------
+
+
+def workbook(hidden_text: str) -> bytes:
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook()
+    wb.active["A1"] = "Budget"
+    ws = wb.create_sheet("notes")
+    ws["A1"] = hidden_text
+    ws["B2"] = 42
+    ws.sheet_state = "veryHidden"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def sheet_text(data: bytes):
+    c, findings = analyze_text(data, "xlsx")
+    return c.shared["text_parts"], findings
+
+
+def test_hidden_sheet_with_injection_is_emptied(tmp_path):
+    data = workbook(INJ)
+    assert "PROMPT_INJECTION_HIDDEN" in ids(sheet_text(data)[1])
+    cleaned, report = run_disarm(tmp_path, data)
+    assert report == {"removed": ["hidden sheet text"], "output": "cleaned.xlsx"}
+    parts, findings = sheet_text(cleaned)
+    assert not blocking(findings)
+    assert parts == [("sheet 'Sheet'", "Budget")]
+
+
+def test_hidden_lookup_sheet_is_kept(tmp_path):
+    cleaned, report = run_disarm(tmp_path, workbook("PK-LHR rate table"))
+    assert report["removed"] == []
+    assert "PK-LHR rate table" in " ".join(t for _, t in sheet_text(cleaned)[0])
+
+
+# --- PDF -------------------------------------------------------------------------
+
+
+def risky_pdf() -> bytes:
+    pikepdf = pytest.importorskip("pikepdf")
+    from pikepdf import Array, Dictionary, Name, String
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_testdata
+
+    pdf = build_testdata._new_pdf("Quarterly report")
+    js = Dictionary(S=Name.JavaScript, JS=String("app.alert(1)"))
+    pdf.Root.OpenAction = pdf.make_indirect(js)
+    pdf.Root.AA = Dictionary(WC=js)
+    pdf.Root.Names = Dictionary(JavaScript=Dictionary(Names=Array([String("x"), js])))
+    pdf.attachments["note.txt"] = pikepdf.AttachedFileSpec(pdf, b"hello", filename="note.txt")
+    page = pdf.pages[0]
+    page.obj.AA = Dictionary(O=js)
+    launch = Dictionary(Type=Name.Annot, Subtype=Name.Link, Rect=Array([0, 0, 10, 10]),
+                        A=Dictionary(S=Name.URI, URI=String("https://example.com"),
+                                     Next=Dictionary(S=Name.Launch, F=String("calc.exe"))))
+    link = Dictionary(Type=Name.Annot, Subtype=Name.Link, Rect=Array([0, 20, 10, 30]),
+                      A=Dictionary(S=Name.URI, URI=String("https://example.com/ok")))
+    attach = Dictionary(Type=Name.Annot, Subtype=Name.FileAttachment, Rect=Array([0, 40, 10, 50]))
+    field = pdf.make_indirect(Dictionary(FT=Name.Btn, T=String("go"), AA=Dictionary(K=js),
+                                         Kids=Array([Dictionary(A=js)])))
+    page.obj.Annots = Array([launch, link, attach])
+    pdf.Root.AcroForm = Dictionary(Fields=Array([field]), XFA=String("<xdp/>"))
+    buf = io.BytesIO()
+    pdf.save(buf)
+    return buf.getvalue()
+
+
+def test_pdf_scripts_actions_and_attachments_removed(tmp_path):
+    import pikepdf
+
+    cleaned, report = run_disarm(tmp_path, risky_pdf())
+    assert report["output"] == "cleaned.pdf"
+    assert set(report["removed"]) == {"automatic actions", "JavaScript", "embedded files", "program launch actions"}
+    with pikepdf.open(io.BytesIO(cleaned)) as pdf:
+        root = pdf.Root
+        assert "/OpenAction" not in root and "/AA" not in root and "/XFA" not in root.AcroForm
+        assert "/JavaScript" not in root.Names and "/EmbeddedFiles" not in root.Names
+        page = pdf.pages[0]
+        assert "/AA" not in page.obj and len(page.obj.Annots) == 2
+        assert "/A" not in page.obj.Annots[0] and str(page.obj.Annots[1].A.URI) == "https://example.com/ok"
+        field = root.AcroForm.Fields[0]
+        assert "/AA" not in field and "/A" not in field.Kids[0]
+        assert "Quarterly report" in page.obj.Contents.read_bytes().decode()
+    assert b"JavaScript" not in cleaned and b"calc.exe" not in cleaned
+
+
+def test_clean_pdf_passes_through(tmp_path):
+    pytest.importorskip("pikepdf")
+    data = (ROOT / "testdata/demo/Invoice.pdf").read_bytes()
+    if not data.startswith(b"%PDF"):  # the demo Invoice.pdf is a program in disguise
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import build_testdata
+        data = build_testdata._save_pdf(build_testdata._new_pdf("Plain"))
+    _, report = run_disarm(tmp_path, data)
+    assert report == {"removed": [], "output": "cleaned.pdf"}
