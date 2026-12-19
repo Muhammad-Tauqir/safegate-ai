@@ -118,6 +118,9 @@ docker run --rm \
   python -I /app/analyze.py /job/input /job/evidence.json
 ```
 Timeout: kill after 30 s (use `timeout 30` or subprocess timeout).
+Code: `app/sandbox_runner.py` (container + kill), `app/orchestrator.py` (pipeline). One sandbox
+runs at a time (`SANDBOX_MAX_CONCURRENT`); a scan waiting over `SANDBOX_QUEUE_WAIT_S` gets 429 `busy`.
+No Docker or no image → 500 `scanner_unavailable`.
 
 ---
 
@@ -278,7 +281,7 @@ pikepdf, python-docx, openpyxl, pytesseract (+ tesseract-ocr, tesseract-ocr-urd)
 | SCAM_AUTHORITY | message | medium |
 | SCAM_URGENCY | message | medium |
 | SCAM_LLM_FLAG | message | medium (LLM can only add this, never remove findings) |
-| PARSE_ERROR | system | low |
+| PARSE_ERROR | system | low (high when the whole sandbox times out or writes no evidence, so a file that stalls the scanner is at least SUSPICIOUS) |
 
 The code copy of this table is `app/findings.py`; keep the two in step.
 

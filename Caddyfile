@@ -1,0 +1,25 @@
+# Caddy: HTTPS with a free Let's Encrypt certificate, renewed automatically (specs.md 11).
+# DOMAIN comes from .env (e.g. safegate-ai.duckdns.org). With DOMAIN=localhost Caddy
+# uses its own local certificate instead, for testing on a laptop.
+
+{$DOMAIN:localhost} {
+	# Uploads are capped at MAX_UPLOAD_MB (10) in the app; this stops bigger bodies early.
+	request_body {
+		max_size 12MB
+	}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Caddy sets X-Forwarded-For to the real client IP and ignores any the client sent,
+	# so the app's per-IP rate limit cannot be spoofed.
+	reverse_proxy app:8000
+}
