@@ -4,15 +4,20 @@ Frozen for the hackathon (specs.md 6.1-6.5, issue #2). Anyone changing a field h
 must tell the team. Sample payloads live in docs/contracts/ and are checked by
 tests/test_contracts.py.
 
-DB tables (specs.md 6.4) are added to this module by issue #8.
+DB tables (specs.md 6.4, issue #8) are at the bottom. app/db.py turns a ScanResult
+into rows and back.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import JSON, Column, DateTime, TypeDecorator
+from sqlmodel import Field as DBField
+from sqlmodel import SQLModel
 
 SNIPPET_MAX = 80
 DISCLAIMER = "No scanner is perfect. 'No threats found' does not guarantee safety."
@@ -165,3 +170,115 @@ class ScanResult(_Contract):
 class ApiErrorBody(_Contract):
     error: str = Field(description="Machine code, e.g. file_too_large")
     message: str = Field(description="Human text, safe to show to the user")
+
+
+# --- DB tables (6.4) ---------------------------------------------------------
+# Plain str columns rather than enums: the Pydantic models above validate values on
+# the way in and out, and SQLite has no enum type anyway.
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class UTCDateTime(TypeDecorator):
+    """Stored as naive UTC (SQLite drops offsets, and this keeps rows sortable), read back as aware UTC."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Any) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+    def process_result_value(self, value: datetime | None, dialect: Any) -> datetime | None:
+        return value.replace(tzinfo=timezone.utc) if value is not None else None
+
+
+def _json_col() -> Any:
+    return DBField(default=None, sa_column=Column(JSON, nullable=True))
+
+
+def _time_col(index: bool = False) -> Any:
+    return DBField(default_factory=utcnow, sa_column=Column(UTCDateTime, nullable=False, index=index))
+
+
+class ScanRow(SQLModel, table=True):
+    """One scan. The 6.4 columns, plus the JSON blocks needed to rebuild the full ScanResult
+    for GET /api/scan/{job_id} and WhatsApp replies."""
+
+    __tablename__ = "scans"
+
+    id: int | None = DBField(default=None, primary_key=True)
+    job_id: str = DBField(index=True, unique=True)
+    type: str
+    sha256: str | None = DBField(default=None, index=True)
+    file_name: str | None = None
+    verdict: str
+    score: int
+    language: str
+    created_at: datetime = _time_col(index=True)
+
+    explanation: dict | None = _json_col()
+    disarm: dict | None = _json_col()
+    checks_run: list | None = _json_col()
+    file_info: dict | None = _json_col()
+    url_info: dict | None = _json_col()
+    text_info: dict | None = _json_col()
+
+
+class FindingRow(SQLModel, table=True):
+    """One finding of a scan, kept in the order the scorer returned them (by id)."""
+
+    __tablename__ = "findings"
+
+    id: int | None = DBField(default=None, primary_key=True)
+    scan_id: int = DBField(foreign_key="scans.id", index=True)
+    finding_id: str = DBField(index=True)
+    category: str
+    severity: str
+    title: str
+    detail: str
+    location: str | None = None
+    snippet: str | None = None
+    count: int = 1
+
+
+class RuleRow(SQLModel, table=True):
+    __tablename__ = "rules"
+
+    id: int | None = DBField(default=None, primary_key=True)
+    name: str = DBField(index=True, unique=True)
+    kind: str  # yara | heuristic
+    body: str
+    source: str = "base"  # base | learned
+    status: str = "active"  # active | rejected
+    fp_count: int = 0
+    created_at: datetime = _time_col()
+
+
+class RedteamRound(SQLModel, table=True):
+    __tablename__ = "redteam_rounds"
+
+    id: int | None = DBField(default=None, primary_key=True)
+    started_at: datetime = _time_col(index=True)
+    samples: int = 0
+    caught: int = 0
+    missed: int = 0
+    fp_rate: float = 0.0
+    detection_rate: float = 0.0
+    rules_added: int = 0
+
+
+class RedteamSample(SQLModel, table=True):
+    __tablename__ = "redteam_samples"
+
+    id: int | None = DBField(default=None, primary_key=True)
+    round_id: int = DBField(foreign_key="redteam_rounds.id", index=True)
+    technique: str
+    file_name: str
+    caught: bool
+    finding_ids: list | None = _json_col()
