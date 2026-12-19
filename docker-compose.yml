@@ -1,0 +1,67 @@
+# SafeGate on one VM (specs.md 3, 11):
+#   sudo install -d -o 1000 -g 1000 -m 750 /data   # once: jobs + database live here
+#   docker build -t safegate-sandbox:latest ./sandbox
+#   docker compose up -d --build
+#
+# Internet -> caddy (80/443, HTTPS) -> app (8000, not published) -> sandbox containers
+#
+# Needs in .env: DOMAIN, DOCKER_GID (the host's docker group id: `getent group docker`),
+# plus the app settings from .env.example.
+
+services:
+  app:
+    build: .
+    image: safegate-app:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # The app starts sandboxes through the HOST's Docker, which reads the
+      # `-v /data/jobs/<id>:/job` path on the host. So /data is the same path inside and
+      # outside this container. These override DATA_DIR/DB_URL from .env.
+      DATA_DIR: /data
+      DB_URL: sqlite:////data/safegate.db
+    volumes:
+      - /data:/data
+      # Known trade-off (specs.md 11): access to the Docker socket is root on the host.
+      # Only the app gets it; it is never published to the internet.
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID in .env (getent group docker)}"
+    # Not published: only Caddy can reach it, so only Caddy can set X-Forwarded-For.
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env, e.g. safegate-ai.duckdns.org}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: keep, or Let's Encrypt rate limits hit on rebuilds
+      - caddy_config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+
+volumes:
+  caddy_data:
+  caddy_config:
