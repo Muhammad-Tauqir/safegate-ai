@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     ADMIN_TOKEN: str = "change-me"
     AUTO_ACCEPT_RULES: bool = False
 
+    # Scoring (specs.md 8.11). Tune with scripts/eval.py; override as JSON in .env,
+    # e.g. SCORE_WEIGHTS={"critical":50,"high":30,"medium":15,"low":5,"info":0}
+    SCORE_WEIGHTS: dict[str, int] = {"critical": 50, "high": 30, "medium": 15, "low": 5, "info": 0}
+    HIGH_RISK_MIN: int = 60
+    SUSPICIOUS_MIN: int = 20
+
     @property
     def max_upload_bytes(self) -> int:
         return self.MAX_UPLOAD_MB * 1024 * 1024
