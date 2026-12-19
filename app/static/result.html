@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>SafeGate AI – Result</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" data-i18n="title">SafeGate AI</a>
+    <button id="lang-toggle" class="ghost" type="button">اردو</button>
+  </header>
+  <main id="root"><p class="muted" data-i18n="loading">Loading…</p></main>
+
+  <script src="/app.js"></script>
+  <script>
+  "use strict";
+  const COLORS = { HIGH_RISK: "var(--high)", SUSPICIOUS: "var(--susp)", NO_THREATS_FOUND: "var(--none)" };
+  const id = new URLSearchParams(location.search).get("id") || "";
+  let result = null;
+
+  function row(label, value) {
+    return value === null || value === undefined || value === "" ? null
+      : el("tr", {}, el("th", { scope: "row" }, label), el("td", {}, value));
+  }
+
+  function render() {
+    const root = document.getElementById("root");
+    root.textContent = "";
+    if (!result) {
+      root.append(el("div", { class: "card" }, el("p", {}, t("not_found")), el("a", { class: "btn", href: "/" }, t("scan_another"))));
+      return;
+    }
+    const r = result;
+    const ex = r.explanation || {};
+    const exDir = ex.language === "ur" ? "rtl" : "ltr";
+
+    // Verdict + score gauge
+    root.append(el("div", { class: "card" },
+      el("div", { class: "verdict" },
+        el("span", { class: `badge v-${r.verdict}` }, t("verdict_" + r.verdict)),
+        el("div", { style: "flex:1;min-width:160px" },
+          el("div", { class: "muted" }, `${t("score")}: ${r.score}/100`),
+          el("div", { class: "gauge", role: "meter", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(r.score) },
+            el("span", { style: `width:${Math.max(0, Math.min(100, Number(r.score) || 0))}%;background:${COLORS[r.verdict] || "var(--none)"}` }))),
+      ),
+      // Explanation, in the language it was written in
+      el("div", { dir: exDir, lang: ex.language || "en", class: ex.language === "ur" ? "ur" : "" },
+        el("p", { style: "font-size:1.08rem;margin:16px 0 8px" }, ex.summary || ""),
+        el("h2", {}, t("why")), el("ul", { class: "plain" }, (ex.reasons || []).map((x) => el("li", {}, x))),
+        el("h2", {}, t("what_to_do")), el("ul", { class: "plain" }, (ex.actions || []).map((x) => el("li", {}, x))),
+      ),
+      el("p", { class: "muted" }, ex.source === "llm" ? t("source_llm") : t("source_template")),
+    ));
+
+    // Cleaned copy (file scans)
+    if (r.disarm) {
+      const d = r.disarm;
+      const box = el("div", { class: "card" }, el("h2", {}, t("cleaned")));
+      if (d.available && d.download_url && d.download_url.startsWith("/api/download/")) {
+        box.append(el("a", { class: "btn", href: d.download_url, download: "" }, t("download")));
+      } else {
+        box.append(el("p", {}, t("no_download") + (d.note ? `: ${d.note}` : "")));
+      }
+      if (d.removed && d.removed.length) box.append(el("p", { class: "muted" }, `${t("removed")}: ${d.removed.join(", ")}`));
+      if (d.rescan_verdict) box.append(el("p", { class: "muted" }, `${t("rescan")}: ${t("verdict_" + d.rescan_verdict)}`));
+      root.append(box);
+    }
+
+    // Evidence table (collapsible)
+    const findings = r.findings || [];
+    const table = findings.length
+      ? el("table", {},
+          el("thead", {}, el("tr", {}, el("th", {}, t("col_finding")), el("th", {}, t("col_sev")),
+            el("th", {}, t("col_detail")), el("th", { class: "hide-sm" }, t("col_where")))),
+          el("tbody", {}, findings.map((f) => el("tr", {},
+            el("td", {}, el("div", { class: "ltr" }, f.title), el("code", {}, f.id), f.count > 1 ? ` ${t("times")}${f.count}` : null),
+            el("td", {}, el("span", { class: `sev sev-${f.severity}` }, f.severity)),
+            el("td", { class: "ltr" }, f.detail, f.snippet ? el("div", {}, el("span", { class: "snippet" }, f.snippet)) : null),
+            el("td", { class: "hide-sm ltr" }, f.location || "")))))
+      : el("p", { class: "muted" }, t("no_findings"));
+    root.append(el("div", { class: "card" },
+      el("details", { open: findings.length && findings.length <= 4 ? "" : null },
+        el("summary", {}, `${t("evidence")} (${findings.length})`), table)));
+
+    // What was scanned + what we checked
+    const info = el("table", {});
+    if (r.file) {
+      info.append(...[
+        row(t("file"), el("span", { class: "ltr" }, r.file.name)),
+        row(t("type"), r.file.detected_mime ? el("span", { class: "ltr" }, `${r.file.detected_ext || "?"} (${r.file.detected_mime})`) : null),
+        row(t("size"), el("span", { class: "ltr" }, formatSize(r.file.size))),
+        row(t("sha"), el("code", {}, r.file.sha256)),
+      ].filter(Boolean));
+    }
+    if (r.url) {
+      info.append(...[
+        row(t("link"), el("code", {}, r.url.input)),
+        row(t("final_url"), r.url.final ? el("code", {}, r.url.final) : null),
+        row(t("domain"), r.url.registered_domain ? el("code", {}, r.url.registered_domain) : null),
+        row(t("redirects"), r.url.redirects && r.url.redirects.length
+          ? el("ol", { class: "plain ltr" }, r.url.redirects.map((u) => el("li", {}, el("code", {}, u)))) : null),
+      ].filter(Boolean));
+    }
+    if (r.text) {
+      info.append(...[
+        row(t("length"), `${r.text.length} ${t("chars")}`),
+        row(t("urls_found"), r.text.urls_found && r.text.urls_found.length
+          ? el("ul", { class: "plain ltr" }, r.text.urls_found.map((u) => el("li", {}, el("code", {}, u)))) : null),
+      ].filter(Boolean));
+    }
+    if (r.created_at) info.append(row(t("scanned_at"), el("span", { class: "ltr" }, new Date(r.created_at).toLocaleString())));
+    root.append(el("div", { class: "card" },
+      info,
+      el("h2", { style: "margin-top:16px" }, t("checked")),
+      el("ul", { class: "plain" }, (r.checks_run || []).map((c) => el("li", {}, t("check_" + c))))));
+
+    root.append(el("p", { class: "disclaimer ltr" }, r.disclaimer || ""));
+    root.append(el("p", {}, el("a", { class: "btn", href: "/" }, t("scan_another"))));
+  }
+
+  async function load() {
+    const cached = sessionStorage.getItem("sg_result_" + id);
+    if (cached) { try { result = JSON.parse(cached); } catch (_) { result = null; } }
+    if (!result && /^[0-9a-f]{12}$/.test(id)) {
+      try {
+        const resp = await fetch("/api/scan/" + id);
+        if (resp.ok) result = await resp.json();
+      } catch (_) { /* offline: show not found */ }
+    }
+    render();
+  }
+
+  setupLangToggle(render);
+  load();
+  </script>
+</body>
+</html>

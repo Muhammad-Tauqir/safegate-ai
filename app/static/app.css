@@ -1,0 +1,48 @@
+/* SafeGate UI (specs.md 8.18). Mobile first. Verdict colours from the spec only. */
+:root {
+  --high: #D93025; --susp: #F29900; --none: #5F6368;
+  --ink: #202124; --muted: #5f6368; --line: #dadce0; --bg: #f8f9fa; --card: #fff; --accent: #1a73e8;
+  --ur-font: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+html[lang="ur"] body, .ur { font-family: var(--ur-font); line-height: 2.1; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+header a.brand { font-weight: 700; font-size: 1.15rem; color: var(--ink); text-decoration: none; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 16px 0; }
+h1 { font-size: 1.4rem; margin: 8px 0; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.muted { color: var(--muted); font-size: .92rem; }
+button, .btn { font: inherit; border: 0; border-radius: 8px; padding: 10px 16px; background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
+button:disabled { opacity: .6; cursor: wait; }
+button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); padding: 6px 12px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; color: var(--muted); border-radius: 8px 8px 0 0; }
+.tabs button[aria-selected="true"] { color: var(--accent); border-bottom: 3px solid var(--accent); }
+.panel[hidden] { display: none; }
+.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 32px 16px; text-align: center; cursor: pointer; }
+.drop.over { border-color: var(--accent); background: #e8f0fe; }
+textarea, input[type=url] { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+textarea { min-height: 120px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.error { color: var(--high); margin-top: 12px; }
+.spinner { display: inline-block; width: 1em; height: 1em; border: 2px solid #fff; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* result */
+.verdict { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.badge { color: #fff; font-weight: 700; padding: 8px 14px; border-radius: 999px; letter-spacing: .02em; }
+.v-HIGH_RISK { background: var(--high); } .v-SUSPICIOUS { background: var(--susp); } .v-NO_THREATS_FOUND { background: var(--none); }
+.gauge { position: relative; flex: 1; min-width: 160px; height: 12px; background: #eee; border-radius: 6px; overflow: hidden; }
+.gauge > span { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+[dir="rtl"] .gauge > span { inset: 0 0 0 auto; }
+ul.plain { padding-inline-start: 20px; margin: 6px 0; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: start; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td code, .snippet { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; background: #f1f3f4; padding: 1px 4px; border-radius: 4px; word-break: break-all; direction: ltr; unicode-bidi: isolate; }
+.sev { font-weight: 600; text-transform: uppercase; font-size: .78rem; }
+.sev-critical, .sev-high { color: var(--high); } .sev-medium { color: #b06000; } .sev-low, .sev-info { color: var(--muted); }
+details summary { cursor: pointer; font-weight: 600; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+.disclaimer { font-size: .88rem; color: var(--muted); border-inline-start: 3px solid var(--line); padding-inline-start: 10px; }
+@media (max-width: 560px) { .hide-sm { display: none; } }
