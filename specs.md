@@ -753,7 +753,10 @@ writes `docs/eval_results.md` for documentation.
    sandbox containers — acceptable for hackathon; note in docs as a known
    trade-off), `caddy` (ports 80/443, volume for certs). Volume `/data`.
 9. `docker compose up -d` → open `https://yourname.duckdns.org/health`.
-10. **Cleanup cron:** `*/15 * * * * docker compose exec app python scripts/cleanup.py`
+10. **Cleanup cron** (`crontab -e`; `-T` because cron has no terminal):
+    `*/15 * * * * cd ~/safegate-ai && docker compose exec -T app python scripts/cleanup.py >> ~/cleanup.log 2>&1`
+    Deletes `/data/jobs/<id>/` older than `JOB_TTL_MINUTES`; DB rows (hash + findings) stay.
+    Check with `--dry-run` first.
 11. **Twilio sandbox:** set "When a message comes in" →
     `https://yourname.duckdns.org/webhook/whatsapp` (POST). Join sandbox from
     each demo phone.
