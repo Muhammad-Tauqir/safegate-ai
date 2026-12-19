@@ -167,6 +167,21 @@ class ScanResult(_Contract):
         return self
 
 
+class RecentScan(_Contract):
+    """One row of GET /api/scans/recent (issue #9).
+
+    Deliberately carries no job_id, file name, sha256, URL or text: a job_id is the
+    download link, and the rest could identify someone's file or message.
+    """
+
+    type: ScanType
+    verdict: Verdict
+    score: int = Field(ge=0, le=100)
+    language: Language
+    findings: int = Field(ge=0, description="Number of findings (after dedup)")
+    created_at: datetime
+
+
 class ApiErrorBody(_Contract):
     error: str = Field(description="Machine code, e.g. file_too_large")
     message: str = Field(description="Human text, safe to show to the user")

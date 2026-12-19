@@ -51,8 +51,16 @@ class Job:
         return d
 
 
+JOB_ID_RE = re.compile(r"[0-9a-f]{12}")
+
+
 def new_job_id() -> str:
     return uuid.uuid4().hex[:12]
+
+
+def is_job_id(value: str) -> bool:
+    """True only for ids new_job_id() can produce, so a job_id is safe to use as a folder name."""
+    return JOB_ID_RE.fullmatch(value) is not None
 
 
 def sanitize_name(raw: str | None) -> str:

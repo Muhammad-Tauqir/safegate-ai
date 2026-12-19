@@ -5,6 +5,7 @@ deployment needs no migration step. Routes take a session with `Depends(get_sess
 
     save_scan(session, result)   ScanResult -> scans + findings rows (replaces an earlier save)
     load_scan(session, job_id)   rows -> the same ScanResult, or None
+    recent_scans(session, limit) newest scans, anonymised (no job_id, name or hash)
 """
 
 from __future__ import annotations
@@ -14,10 +15,10 @@ from pathlib import Path
 
 from sqlalchemy import Engine, event
 from sqlalchemy.engine import make_url
-from sqlmodel import Session, SQLModel, create_engine, delete, select
+from sqlmodel import Session, SQLModel, col, create_engine, delete, func, select
 
 from app.config import get_settings
-from app.models import Finding, FindingRow, ScanResult, ScanRow
+from app.models import Finding, FindingRow, RecentScan, ScanResult, ScanRow
 
 _engines: dict[str, Engine] = {}
 
@@ -139,3 +140,22 @@ def load_scan(session: Session, job_id: str) -> ScanResult | None:
         checks_run=row.checks_run or [],
         created_at=row.created_at,
     )
+
+
+def recent_scans(session: Session, limit: int = 20) -> list[RecentScan]:
+    """Newest first. Only columns that cannot lead back to a file or a download."""
+    counts = (
+        select(FindingRow.scan_id, func.count(FindingRow.id).label("n"))
+        .group_by(FindingRow.scan_id)
+        .subquery()
+    )
+    rows = session.exec(
+        select(ScanRow.type, ScanRow.verdict, ScanRow.score, ScanRow.language, ScanRow.created_at, counts.c.n)
+        .outerjoin(counts, counts.c.scan_id == ScanRow.id)
+        .order_by(col(ScanRow.created_at).desc(), col(ScanRow.id).desc())
+        .limit(limit)
+    ).all()
+    return [
+        RecentScan(type=t, verdict=v, score=sc, language=lang, findings=n or 0, created_at=at)
+        for t, v, sc, lang, at, n in rows
+    ]
