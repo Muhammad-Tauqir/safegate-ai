@@ -26,6 +26,7 @@ from pathlib import Path
 from pydantic import ValidationError
 from sqlmodel import Session
 
+from app import explainer
 from app.config import Settings
 from app.db import save_scan
 from app.explain_cache import explain_cached, file_key
@@ -34,7 +35,6 @@ from app.intake import Job, hand_to_sandbox
 from app.models import (
     DisarmInfo,
     Explanation,
-    ExplanationSource,
     FileInfo,
     Finding,
     ScanResult,
@@ -69,7 +69,7 @@ NOTE_RECHECK_FAILED = "The cleaned copy could not be re-checked, so it is not of
 NOTE_STILL_RISKY = "The cleaned copy still contained risky content, so it is not offered."
 
 # (verdict, score, deduped findings most severe first, "en"|"ur") -> Explanation.
-# The explainer agent (#27) plugs in here; basic_explanation is the last resort.
+# Default: app/explainer.explain (LLM, else templates). Tests pass their own.
 Explain = Callable[[Verdict, int, list[Finding], str], Explanation]
 
 
@@ -238,49 +238,13 @@ def disarm_and_rescan(job: Job, file: FileInfo, findings: list[Finding], verdict
 
 # --- explanation -------------------------------------------------------------
 
-_SUMMARY = {
-    "en": {
-        "HIGH_RISK": "This file shows strong signs of being dangerous.",
-        "SUSPICIOUS": "This file has some warning signs. Be careful with it.",
-        "NO_THREATS_FOUND": "The checks that ran found no threats in this file. Still use normal caution.",
-    },
-    "ur": {
-        "HIGH_RISK": "اس فائل میں خطرے کی واضح نشانیاں ملی ہیں۔",
-        "SUSPICIOUS": "اس فائل میں کچھ مشکوک نشانیاں ملی ہیں۔ احتیاط کریں۔",
-        "NO_THREATS_FOUND": "چلائے گئے چیکس میں اس فائل میں کوئی خطرہ نہیں ملا۔ پھر بھی عام احتیاط برتیں۔",
-    },
-}
-_ACTIONS = {
-    "en": {
-        "HIGH_RISK": ["Do not open the original file.", "Delete it, or ask the sender to confirm they sent it."],
-        "SUSPICIOUS": ["Open it only if you trust the sender.", "Use the cleaned copy if one is offered."],
-        "NO_THREATS_FOUND": ["Stay careful with files from people you do not know."],
-    },
-    "ur": {
-        "HIGH_RISK": ["اصل فائل نہ کھولیں۔", "اسے ڈیلیٹ کر دیں، یا بھیجنے والے سے تصدیق کریں۔"],
-        "SUSPICIOUS": ["اسے صرف تب کھولیں جب آپ کو بھیجنے والے پر بھروسہ ہو۔", "اگر صاف شدہ کاپی دستیاب ہو تو وہی استعمال کریں۔"],
-        "NO_THREATS_FOUND": ["نامعلوم لوگوں کی فائلوں کے ساتھ محتاط رہیں۔"],
-    },
-}
-_NO_REASONS = {"en": "No risky content was found by the checks that ran.",
-               "ur": "چلائے گئے چیکس میں کوئی خطرناک چیز نہیں ملی۔"}
-
-
-def basic_explanation(verdict: Verdict | str, score: int, findings: list[Finding], lang: str) -> Explanation:
-    """Built-in fallback until the explainer (#27) and its templates (#28) land. No LLM."""
-    lang = lang if lang in _SUMMARY else "en"
-    v = Verdict(verdict).value
-    reasons = [f.title for f in findings[:3]] or [_NO_REASONS[lang]]
-    return Explanation(language=lang, summary=_SUMMARY[lang][v], reasons=reasons,
-                       actions=_ACTIONS[lang][v], source=ExplanationSource.template)
-
 
 def _explain(explain: Explain, verdict: Verdict | str, score: int, findings: list[Finding], lang: str) -> Explanation:
     try:
         return explain(verdict, score, findings, lang)
     except Exception:  # noqa: BLE001 - an explainer failure must never fail the scan
-        log.exception("explainer failed; using the basic explanation")
-        return basic_explanation(verdict, score, findings, lang)
+        log.exception("explainer failed; using the template explanation")
+        return explainer.template_explanation(verdict, score, findings, lang)
 
 
 # --- the pipeline ------------------------------------------------------------
@@ -304,7 +268,7 @@ def scan_file(job: Job, session: Session, settings: Settings,
     # Same file + same evidence + same language -> the stored LLM explanation (demo files, #13).
     explanation = explain_cached(
         session, file_key(job.sha256), job.lang, scored.verdict, scored.score, scored.findings,
-        lambda: _explain(explain or basic_explanation, scored.verdict, scored.score, scored.findings, job.lang),
+        lambda: _explain(explain or explainer.explain, scored.verdict, scored.score, scored.findings, job.lang),
     )
     result = ScanResult(
         job_id=job.job_id,

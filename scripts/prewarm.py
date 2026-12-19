@@ -44,7 +44,7 @@ def collect_files(paths: list[Path]) -> list[Path]:
     files: list[Path] = []
     for p in paths:
         if p.is_dir():
-            files += sorted(f for f in p.iterdir() if f.is_file() and not f.name.startswith("."))
+            files += sorted(f for f in p.iterdir() if f.is_file() and not f.name.startswith(".") and f.name != "README.md")
         elif p.is_file():
             files.append(p)
         else:
