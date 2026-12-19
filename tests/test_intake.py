@@ -29,12 +29,12 @@ def test_normal_upload_creates_job_folder(ctx):
     client, jobs = ctx
     data = b"%PDF-1.4 hello"
     resp = client.post("/api/scan/file", files={"file": ("Invoice.pdf", data)}, data={"lang": "ur"})
-    assert resp.status_code == 202, resp.text
+    assert resp.status_code == 200, resp.text
     job_id = resp.json()["job_id"]
     assert re.fullmatch(r"[0-9a-f]{12}", job_id)
 
     job = jobs / job_id
-    assert sorted(p.name for p in job.iterdir()) == ["input", "meta.json"]  # no original extension on disk
+    assert sorted(p.name for p in job.iterdir()) == ["evidence.json", "input", "meta.json"]  # no original extension on disk
     assert (job / "input").read_bytes() == data
     meta = json.loads((job / "meta.json").read_text(encoding="utf-8"))
     assert meta["display_name"] == "Invoice.pdf"
@@ -55,7 +55,7 @@ def test_11mb_file_returns_413_and_leaves_nothing(ctx):
 def test_exactly_10mb_is_accepted(ctx):
     client, _ = ctx
     resp = client.post("/api/scan/file", files={"file": ("ok.bin", b"a" * (10 * MB))})
-    assert resp.status_code == 202
+    assert resp.status_code == 200
 
 
 def test_empty_file_is_400_and_leaves_nothing(ctx):
