@@ -1,0 +1,64 @@
+{
+  "job_id": "0f1e2d3c4b5a",
+  "type": "url",
+  "verdict": "SUSPICIOUS",
+  "score": 50,
+  "findings": [
+    {
+      "id": "BRAND_IN_URL",
+      "category": "link",
+      "severity": "high",
+      "title": "Brand name used on a website it does not own",
+      "detail": "'easypaisa' appears in easypaisa-reward.top, which is not easypaisa.com.pk",
+      "location": "domain",
+      "snippet": "easypaisa-reward.top",
+      "count": 1
+    },
+    {
+      "id": "NEW_DOMAIN",
+      "category": "link",
+      "severity": "medium",
+      "title": "Website was registered very recently",
+      "detail": "Registered 4 days ago",
+      "location": "WHOIS",
+      "snippet": null,
+      "count": 1
+    },
+    {
+      "id": "SHORTENED_URL",
+      "category": "link",
+      "severity": "low",
+      "title": "Link is shortened and hides its destination",
+      "detail": "bit.ly redirected 2 times",
+      "location": "redirects",
+      "snippet": null,
+      "count": 1
+    }
+  ],
+  "explanation": {
+    "language": "en",
+    "summary": "This link pretends to be Easypaisa but leads to a different, brand-new website.",
+    "reasons": [
+      "The website name contains 'easypaisa' but is not the real Easypaisa site.",
+      "The website was registered only 4 days ago.",
+      "A short link was used to hide where it really goes."
+    ],
+    "actions": [
+      "Do not enter your PIN, OTP or CNIC on this site.",
+      "Open the official Easypaisa app instead of the link."
+    ],
+    "source": "template"
+  },
+  "file": null,
+  "url": {
+    "input": "https://bit.ly/3xYzAbC",
+    "final": "https://easypaisa-reward.top/claim",
+    "registered_domain": "easypaisa-reward.top",
+    "redirects": ["https://bit.ly/3xYzAbC", "http://easypaisa-reward.top/claim", "https://easypaisa-reward.top/claim"]
+  },
+  "text": null,
+  "disarm": null,
+  "checks_run": ["lookalike", "punycode", "whois", "shortener", "https", "ip_url"],
+  "created_at": "2026-12-19T10:05:00+05:00",
+  "disclaimer": "No scanner is perfect. 'No threats found' does not guarantee safety."
+}

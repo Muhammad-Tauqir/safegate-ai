@@ -1,0 +1,62 @@
+{
+  "job_id": "9a8b7c6d5e4f",
+  "type": "text",
+  "verdict": "HIGH_RISK",
+  "score": 60,
+  "findings": [
+    {
+      "id": "SCAM_CREDENTIAL_REQUEST",
+      "category": "message",
+      "severity": "high",
+      "title": "Asks for an OTP, PIN, CNIC or password",
+      "detail": "Asks you to send a verification code",
+      "location": "message",
+      "snippet": "apna 6 digit code bhejein",
+      "count": 1
+    },
+    {
+      "id": "SCAM_AUTHORITY",
+      "category": "message",
+      "severity": "medium",
+      "title": "Claims to be from a bank or government body",
+      "detail": "Mentions BISP",
+      "location": "message",
+      "snippet": "BISP Ehsaas program",
+      "count": 1
+    },
+    {
+      "id": "SCAM_URGENCY",
+      "category": "message",
+      "severity": "medium",
+      "title": "Pressures you to act quickly",
+      "detail": "Gives a 24-hour deadline",
+      "location": "message",
+      "snippet": "24 ghante mein",
+      "count": 1
+    }
+  ],
+  "explanation": {
+    "language": "ur",
+    "summary": "یہ پیغام دھوکہ لگتا ہے۔ یہ آپ سے خفیہ کوڈ مانگ رہا ہے۔",
+    "reasons": [
+      "پیغام آپ سے تصدیقی کوڈ بھیجنے کو کہتا ہے۔",
+      "پیغام BISP کے نام سے ہونے کا دعویٰ کرتا ہے۔",
+      "پیغام 24 گھنٹے میں جواب دینے کا دباؤ ڈالتا ہے۔"
+    ],
+    "actions": [
+      "کسی کو اپنا OTP یا PIN نہ بتائیں۔",
+      "BISP کی سرکاری ہیلپ لائن 8171 پر خود رابطہ کریں۔"
+    ],
+    "source": "template"
+  },
+  "file": null,
+  "url": null,
+  "text": {
+    "length": 142,
+    "urls_found": []
+  },
+  "disarm": null,
+  "checks_run": ["scam_patterns", "links"],
+  "created_at": "2026-12-19T10:10:00+05:00",
+  "disclaimer": "No scanner is perfect. 'No threats found' does not guarantee safety."
+}
