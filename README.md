@@ -44,6 +44,13 @@ uvicorn app.main:app --reload # http://localhost:8000/health and /docs
 pytest                        # contract + API tests
 ```
 
+**Sandbox image** (analyzes files with no network, as uid 1000):
+
+```bash
+docker build -t safegate-sandbox:latest ./sandbox
+pytest tests/test_sandbox_image.py -v   # skipped until the image exists
+```
+
 **Rate limit:** 10 scans/min per client IP (`RATE_LIMIT_PER_MIN`). Behind Caddy the
 app must run with `FORWARDED_ALLOW_IPS=*` (in `.env.example`) so uvicorn takes the
 real IP from X-Forwarded-For; otherwise every phone shares Caddy's IP and one limit.
