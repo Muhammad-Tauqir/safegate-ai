@@ -20,6 +20,8 @@ services:
       # outside this container. These override DATA_DIR/DB_URL from .env.
       DATA_DIR: /data
       DB_URL: sqlite:////data/safegate.db
+      # The docker CLI wants a config folder; the app's home does not exist and / is read-only.
+      DOCKER_CONFIG: /tmp/.docker
     volumes:
       - /data:/data
       # Known trade-off (specs.md 11): access to the Docker socket is root on the host.

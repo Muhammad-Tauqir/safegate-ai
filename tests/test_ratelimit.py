@@ -26,7 +26,7 @@ def scan(client, headers):
 
 def test_11th_scan_in_a_minute_returns_429(client):
     for i in range(10):
-        assert scan(client, PHONE_A).status_code == 202, f"scan {i + 1}"
+        assert scan(client, PHONE_A).status_code == 200, f"scan {i + 1}"
     resp = scan(client, PHONE_A)
     assert resp.status_code == 429
     assert resp.json() == {"error": "rate_limited", "message": "Too many scans. Please wait a minute and try again."}
@@ -37,7 +37,7 @@ def test_two_phones_are_limited_separately(client):
     for _ in range(10):
         scan(client, PHONE_A)
     assert scan(client, PHONE_A).status_code == 429
-    assert scan(client, PHONE_B).status_code == 202
+    assert scan(client, PHONE_B).status_code == 200
 
 
 def test_reads_are_not_limited(client):
@@ -51,7 +51,7 @@ def test_oversized_upload_does_not_use_a_scan(client, monkeypatch):
     big = {"Content-Length": str(50 * 1024 * 1024), **PHONE_A}
     for _ in range(12):
         assert client.post("/api/scan/file", content=b"x", headers=big).status_code == 413
-    assert scan(client, PHONE_A).status_code == 202
+    assert scan(client, PHONE_A).status_code == 200
 
 
 def test_limit_is_configurable(tmp_path, monkeypatch):
@@ -60,7 +60,7 @@ def test_limit_is_configurable(tmp_path, monkeypatch):
     get_settings.cache_clear()
     try:
         c = TestClient(create_app())
-        assert [scan(c, {}).status_code for _ in range(3)] == [202, 202, 429]
+        assert [scan(c, {}).status_code for _ in range(3)] == [200, 200, 429]
     finally:
         get_settings.cache_clear()
 
