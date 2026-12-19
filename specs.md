@@ -12,7 +12,7 @@
 3. Architecture
 4. Repository Structure
 5. Environment & Configuration
-6. Data Models (DB + JSON contracts)
+6. Data Models (DB + JSON contracts; 6.5 contract freeze)
 7. API Specification
 8. Module Specs
    8.1 Intake
@@ -264,7 +264,23 @@ pikepdf, python-docx, openpyxl, pytesseract (+ tesseract-ocr, tesseract-ocr-urd)
 | SUSPICIOUS_METADATA | hidden_text | low |
 | PROMPT_INJECTION | injection | high |
 | PROMPT_INJECTION_HIDDEN | injection | critical (injection inside hidden text) |
+| LOOKALIKE_DOMAIN | link | high |
+| BRAND_IN_URL | link | high |
+| PUNYCODE_DOMAIN | link | high |
+| NEW_DOMAIN | link | medium |
+| WHOIS_UNAVAILABLE | link | info |
+| SHORTENED_URL | link | low |
+| REDIRECT_BLOCKED | link | medium (redirect to a private/loopback/link-local IP refused) |
+| NO_HTTPS | link | low |
+| IP_URL | link | medium |
+| SCAM_CREDENTIAL_REQUEST | message | high |
+| SCAM_PRIZE | message | medium |
+| SCAM_AUTHORITY | message | medium |
+| SCAM_URGENCY | message | medium |
+| SCAM_LLM_FLAG | message | medium (LLM can only add this, never remove findings) |
 | PARSE_ERROR | system | low |
+
+The code copy of this table is `app/findings.py`; keep the two in step.
 
 ### 6.3 ScanResult (API response)
 ```json
@@ -285,13 +301,19 @@ pikepdf, python-docx, openpyxl, pytesseract (+ tesseract-ocr, tesseract-ocr-urd)
     "available": true,
     "removed": ["VBA macros","hidden text"],
     "rescan_verdict": "NO_THREATS_FOUND",
-    "download_url": "/api/download/a1b2c3"
+    "download_url": "/api/download/a1b2c3",
+    "note": null               // why no cleaned copy, e.g. "Legacy .doc: convert to DOCX"
   },
+  "file": { /* FileInfo as in 6.1 */ },
+  "url": null,                 // UrlInfo {input, final, registered_domain, redirects[]}
+  "text": null,                // TextInfo {length, urls_found[]}
   "checks_run": ["…"],
   "created_at": "2026-12-19T10:00:00+05:00",
   "disclaimer": "No scanner is perfect. 'No threats found' does not guarantee safety."
 }
 ```
+Each finding in a ScanResult also carries `count` (default 1): how many times the
+scorer's dedup merged that ID.
 
 ### 6.4 DB tables (SQLite via SQLModel)
 - `scans(id, job_id, type, sha256, file_name, verdict, score, language, created_at)`
@@ -299,6 +321,23 @@ pikepdf, python-docx, openpyxl, pytesseract (+ tesseract-ocr, tesseract-ocr-urd)
 - `rules(id, name, kind[yara|heuristic], body, source[base|learned], status[active|rejected], fp_count, created_at)`
 - `redteam_rounds(id, started_at, samples, caught, missed, fp_rate, detection_rate, rules_added)`
 - `redteam_samples(id, round_id, technique, file_name, caught, finding_ids)`
+
+### 6.5 Contract freeze (issue #2)
+Pydantic models: `app/models.py`. Sample payloads: `docs/contracts/`
+(`evidence.file.json`, `scanresult.file.json`, `scanresult.url.json`,
+`scanresult.text.json`), checked by `tests/test_contracts.py`.
+
+Which ScanResult blocks are filled, by `type` (the others are `null`):
+
+| Block | file | url | text |
+|---|---|---|---|
+| `file` | ✓ | null | null |
+| `url` | null | ✓ | null |
+| `text` | null | null | ✓ |
+| `disarm` | ✓ (`available:false` + `note` when no cleaned copy) | null | null |
+| `explanation`, `findings`, `checks_run` | ✓ | ✓ | ✓ |
+
+Unknown keys are rejected. Changing any of this means telling the team first.
 
 ---
 
