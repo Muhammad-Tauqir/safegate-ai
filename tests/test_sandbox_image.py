@@ -433,3 +433,66 @@ def test_disarm_script_in_container(tmp_path, builder, output):
     report = json.loads((job / "disarm.json").read_text(encoding="utf-8"))
     assert report["output"] == output and report["removed"]
     assert (job / output).stat().st_size > 0
+
+
+# --- Clean test set in the real image (#42, specs.md 10) ----------------------
+
+CLEAN_DIR = TESTDATA / "clean"
+
+
+def test_clean_test_set_matches_builders_in_container():
+    """The committed clean binaries are reproducible inside the real sandbox image."""
+    root = Path(__file__).resolve().parent.parent
+    r = docker_run("-v", f"{root}:/repo:ro", IMAGE, "python",
+                   "/repo/scripts/build_clean_testdata.py", "--check", timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert "26 files match the builders" in r.stdout
+
+
+def test_clean_test_set_scans_as_expected_in_container(tmp_path):
+    """All 26 committed clean files through filetype/YARA/hidden_text/injection."""
+    tmp_path.chmod(0o777)
+    code = (
+        "import json, shutil, sys\n"
+        "from pathlib import Path\n"
+        "sys.path.insert(0, '/app')\n"
+        "import analyze\n"
+        "clean, work = Path('/clean'), Path('/work')\n"
+        "results = {}\n"
+        "for path in sorted(clean.iterdir()):\n"
+        "    if not path.is_file() or path.name in {'README.md', '.gitkeep'}:\n"
+        "        continue\n"
+        "    job = work / ('job_' + path.stem)\n"
+        "    job.mkdir(parents=True, exist_ok=True)\n"
+        "    shutil.copyfile(path, job / 'input')\n"
+        "    meta = {'job_id': 'clean', 'original_name': path.name, 'display_name': path.name,\n"
+        "            'claimed_ext': path.suffix.lstrip('.')}\n"
+        "    (job / 'meta.json').write_text(json.dumps(meta), encoding='utf-8')\n"
+        "    ev = analyze.analyze(job / 'input', job / 'evidence.json')\n"
+        "    results[path.name] = {\n"
+        "        'findings': [f['id'] for f in ev['findings']],\n"
+        "        'checks_run': ev['checks_run'],\n"
+        "        'errors': ev['errors'],\n"
+        "        'detected_ext': ev['file']['detected_ext'],\n"
+        "    }\n"
+        "print(json.dumps(results))\n"
+    )
+    r = docker_run("-v", f"{CLEAN_DIR}:/clean:ro", "-v", f"{tmp_path}:/work:rw",
+                   IMAGE, "python", "-I", "-c", code, timeout=120)
+    assert r.returncode == 0, r.stderr
+    results = json.loads(r.stdout)
+    assert len(results) == 26
+    for name, got in results.items():
+        assert not got["errors"], (name, got)
+        assert "filetype" in got["checks_run"], (name, got)
+        assert {"yara", "hidden_text", "injection"} <= set(got["checks_run"]), (name, got)
+        if name.endswith((".docx", ".xlsx")):
+            assert "office" in got["checks_run"], (name, got)
+        if name.endswith(".pdf"):
+            assert "pdf" in got["checks_run"], (name, got)
+        if name == "academic_prompt_injection.docx":
+            assert set(got["findings"]) == {
+                "PROMPT_INJECTION", "YARA_MATCH:AI_Prompt_Injection_Phrases",
+            }, (name, got)
+        else:
+            assert got["findings"] == [], (name, got)
