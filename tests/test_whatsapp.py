@@ -78,14 +78,16 @@ def test_default_urdu_and_en_ur_switch_per_number(client):
     assert "زبان" in text_of(post(client, Body=""))
 
 
-def test_links_are_checked_and_text_gets_coming_soon(client, monkeypatch):
+def test_links_and_text_are_checked(client, monkeypatch):
     from app import link_analyzer
     monkeypatch.setattr(link_analyzer, "_python_whois", lambda d: None)
     post(client, Body="EN")
-    reply = text_of(post(client, Body="Claim now: https://easypaisa-reward.top/x"))
+    reply = text_of(post(client, Body="https://easypaisa-reward.top/x"))
     assert "Verdict:" in reply and "NO THREATS" not in reply
     assert "Verdict:" in text_of(post(client, Body="visit jazzcash-bonus.top today"))
-    assert "Message checking" in text_of(post(client, Body="Aap ka inaam nikla hai, OTP bhejein"))
+    scam = text_of(post(client, Body="Mubarak ho! Aap ka inaam nikla hai, OTP code bhejein foran"))
+    assert "Verdict:" in scam and "NO THREATS" not in scam
+    assert "NO THREATS FOUND" in text_of(post(client, Body="Hi"))
 
 
 # --- media --------------------------------------------------------------------
@@ -122,7 +124,7 @@ def test_slow_scan_replies_scanning_then_sends_result_by_rest(client, monkeypatc
     monkeypatch.setattr(whatsapp, "send_rest", fake_send)
     post(client, Body="EN")
     r = post(client, NumMedia="1", MediaUrl0="https://api.twilio.com/x", MediaContentType0="text/plain")
-    assert "Scanning your file" in text_of(r)
+    assert "Checking it now" in text_of(r)
     assert done.wait(10)
     assert sent[0][0] == PHONE and "Verdict" in sent[0][1]
 
