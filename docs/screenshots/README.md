@@ -1,3 +1,8 @@
+# Brand assets
+
+- `docs/brand/hero.png` — banner illustration used in the README (cropped above the old generic icon labels/tagline)
+- `docs/brand/logo.png` / `logo-192.png` — SG hexagon logo mark (also used as the app header mark and favicon)
+
 # Screenshots (issue #56)
 
 Live site: `https://safegate-ai.duckdns.org` (captured 20 Dec 2026).

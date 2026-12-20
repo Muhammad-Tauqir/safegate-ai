@@ -12,7 +12,10 @@ STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 client = TestClient(create_app())
 
 
-@pytest.mark.parametrize("path", ["/", "/result.html", "/scoreboard.html", "/app.js", "/app.css"])
+TEXT_ASSETS = {".html", ".js", ".css"}
+
+
+@pytest.mark.parametrize("path", ["/", "/result.html", "/scoreboard.html", "/app.js", "/app.css", "/logo.png"])
 def test_pages_are_served(path):
     assert client.get(path).status_code == 200
 
@@ -20,12 +23,16 @@ def test_pages_are_served(path):
 def test_scan_data_is_never_inserted_as_html():
     # Snippets and names come from hostile files: textContent only.
     for f in STATIC.glob("*.*"):
+        if f.suffix not in TEXT_ASSETS:
+            continue
         text = f.read_text(encoding="utf-8")
         assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write", text), f.name
 
 
 def test_never_says_safe_and_never_green():
     for f in STATIC.glob("*.*"):
+        if f.suffix not in TEXT_ASSETS:
+            continue
         text = f.read_text(encoding="utf-8")
         assert not re.search(r"\bsafe\b", text, re.IGNORECASE), f.name
         assert "محفوظ ہے" not in text, f.name
