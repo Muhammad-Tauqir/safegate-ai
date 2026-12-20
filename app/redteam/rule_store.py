@@ -19,7 +19,7 @@ from pathlib import Path
 from sqlmodel import Session, select
 
 from app.config import Settings
-from app.models import RuleRow
+from app.models import RuleOrigin, RuleRow
 
 
 def learned_rules_dir(settings: Settings) -> Path:
@@ -77,7 +77,7 @@ def activate_rule(settings: Settings, name: str, kind: str, body: str) -> Path:
 
 
 def record_rule(session: Session, name: str, kind: str, body: str, status: str,
-                fp_count: int = 0) -> RuleRow:
+                fp_count: int = 0, technique: str | None = None) -> RuleRow:
     """Insert or update a learned RuleRow. Existing active rows are not downgraded."""
     stored_kind = "heuristic" if kind in {"regex", "heuristic"} else kind
     row = session.exec(select(RuleRow).where(RuleRow.name == name)).first()
@@ -94,9 +94,21 @@ def record_rule(session: Session, name: str, kind: str, body: str, status: str,
         row.fp_count = fp_count
         row.status = status
     session.add(row)
+    if technique:
+        origin = session.get(RuleOrigin, name)
+        if origin is None:
+            session.add(RuleOrigin(name=name, technique=technique))
+        else:
+            origin.technique = technique
+            session.add(origin)
     session.commit()
     session.refresh(row)
     return row
+
+
+def rule_techniques(session: Session) -> dict[str, str]:
+    """Map learned rule name -> Red Team technique that produced it (if known)."""
+    return {row.name: row.technique for row in session.exec(select(RuleOrigin)).all()}
 
 
 def pending_to_active(session: Session, settings: Settings, rule_id: int) -> RuleRow:

@@ -532,7 +532,8 @@ def process_missed_sample(session: Session, settings: Settings, technique: str,
     status = "active" if settings.AUTO_ACCEPT_RULES else "pending"
     if status == "active":
         rule_store.activate_rule(settings, rule.name, rule.kind, rule.body)
-    row = rule_store.record_rule(session, rule.name, rule.kind, rule.body, status, fp_count=0)
+    row = rule_store.record_rule(session, rule.name, rule.kind, rule.body, status,
+                                 fp_count=0, technique=technique)
     return RuleOutcome(status=status, proposal=rule, reason=validation.reason,
                        rule_id=row.id, severity=validation.severity)
 
