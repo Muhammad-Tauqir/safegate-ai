@@ -18,6 +18,7 @@ from app.config import Settings, get_settings
 from app.db import get_engine, get_session
 from app.errors import ApiError
 from app.models import RedteamRound, RedteamSample, RuleRow
+from app.redteam import red_agent
 from app.redteam import rule_store
 from app.redteam import runner as rt
 from app.sandbox_runner import Runner, get_runner
@@ -50,7 +51,15 @@ def start_round(background: BackgroundTasks, body: RoundRequest | None = None,
         session.delete(row)
         session.commit()
         raise ApiError(409, "round_running", "Another round is still running.")
-    background.add_task(rt.run_in_background, get_engine(settings.DB_URL), settings, runner, row.id, n)
+    background.add_task(
+        rt.run_in_background,
+        get_engine(settings.DB_URL),
+        settings,
+        runner,
+        row.id,
+        n,
+        planner=lambda count: red_agent.plan_tests(count, settings),
+    )
     return JSONResponse({"round_id": row.id, "status": "running", "n": n}, status_code=202)
 
 
