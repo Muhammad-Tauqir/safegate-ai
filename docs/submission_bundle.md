@@ -4,7 +4,7 @@ Upload these to the shared Google Drive folder and set **Anyone with the link ca
 
 | Item | File in repo | Status |
 |---|---|---|
-| Slides | `docs/SafeGate_AI_Slides.pptx` (or its Google Slides link) | Ready |
+| Slides | `docs/SafeGate_AI_Hackathon_Presentation.pptx` (or its Google Slides link) | Ready |
 | PRD | `prd.md` (PDF export in this bundle) | Ready |
 | Description | `docs/description.md` (PDF export in this bundle) | Ready |
 | Screenshots — real captures | `docs/screenshots/home.png`, `result_en.png`, `result_ur.png`, `cleaned_download.png`, `whatsapp_reply.png`, `scoreboard.png` | Ready |
