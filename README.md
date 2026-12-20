@@ -10,6 +10,7 @@ An agentic security gateway for files, links and messages. Forward anything susp
 
 - [prd.md](prd.md): Product Requirements Document (goals, scope, budget, timeline)
 - [specs.md](specs.md): full technical specification (the source of truth for the build)
+- [docs/architecture.png](docs/architecture.png): system architecture diagram (specs.md section 3)
 
 ## Repository layout
 
@@ -82,4 +83,3 @@ Keep port 8000 unpublished so only Caddy can set that header.
 
 - Never commit `.env` or any API key.
 - Windows Defender will quarantine EICAR test files and macro samples. Exclude your local `testdata/` folder from scanning, and build the EICAR string at runtime instead of writing it out in one piece in source files.
- local `testdata/` folder from scanning, and build the EICAR string at runtime instead of writing it out in one piece in source files.
