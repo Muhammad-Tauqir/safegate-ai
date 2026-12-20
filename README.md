@@ -28,7 +28,8 @@
 
 ### Project Documents
 - [prd.md](prd.md): Product Requirements Document (goals, scope, budget, timeline)
-- [specs.md](specs.md): Full technical specification (source of truth for the build)
+- [specs.md](specs.md): full technical specification (the source of truth for the build)
+- [docs/architecture.png](docs/architecture.png): system architecture diagram (specs.md section 3)
 
 ---
 
