@@ -1,8 +1,10 @@
 # Sandbox image only (specs.md 5, 8.2). The app has its own list in ../requirements.txt.
-# OCR (pytesseract + tesseract-ocr-urd) is added with issue #40.
 python-magic>=0.4.27
 yara-python>=4.5,<5
 oletools>=0.60.2
 pikepdf>=9.0
 python-docx>=1.1
 openpyxl>=3.1
+# OCR for WhatsApp screenshots (#40). Debian provides tesseract-ocr + urd in the Dockerfile.
+pytesseract>=0.3.13
+Pillow>=10.0

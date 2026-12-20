@@ -1,4 +1,4 @@
-"""Issues #34, #35: the pages are served and follow the UI rules (specs.md 8.18)."""
+"""Issues #34, #35, #36: the pages are served and follow the UI rules (specs.md 8.18)."""
 
 import re
 from pathlib import Path
@@ -12,7 +12,7 @@ STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 client = TestClient(create_app())
 
 
-@pytest.mark.parametrize("path", ["/", "/result.html", "/app.js", "/app.css"])
+@pytest.mark.parametrize("path", ["/", "/result.html", "/scoreboard.html", "/app.js", "/app.css"])
 def test_pages_are_served(path):
     assert client.get(path).status_code == 200
 
@@ -36,6 +36,35 @@ def test_verdict_colours_from_spec():
     css = (STATIC / "app.css").read_text(encoding="utf-8")
     for colour in ("#D93025", "#F29900", "#5F6368"):
         assert colour in css
+
+
+def test_urdu_rtl_and_nastaliq_font():
+    # #36: dir="rtl" for Urdu, bundled Noto Nastaliq Urdu with a fallback stack.
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert 'document.documentElement.dir = lang === "ur" ? "rtl" : "ltr"' in js
+    result = (STATIC / "result.html").read_text(encoding="utf-8")
+    assert 'const exDir = ex.language === "ur" ? "rtl" : "ltr"' in result
+    assert '{ dir: exDir' in result
+    for name in ("index.html", "result.html"):
+        html = (STATIC / name).read_text(encoding="utf-8")
+        assert 'document.documentElement.dir = "rtl"' in html, name
+        assert "fonts.googleapis.com" not in html, name
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    assert '@font-face' in css and 'font-family: "Noto Nastaliq Urdu"' in css
+    assert 'url("/fonts/NotoNastaliqUrdu-arabic.woff2")' in css
+    for fallback in ("Geeza Pro", "Urdu Typesetting", "Jameel Noori Nastaleeq", "serif"):
+        assert fallback in css
+    assert client.get("/fonts/NotoNastaliqUrdu-arabic.woff2").status_code == 200
+
+
+def test_scoreboard_page_has_controls_charts_and_rules_table():
+    html = (STATIC / "scoreboard.html").read_text(encoding="utf-8")
+    for needed in ("sb-run", "sb-progress", "sb-line", "sb-bars", "sb-rules",
+                   "/api/redteam/round", "/api/redteam/scoreboard", "X-Admin-Token"):
+        assert needed in html, needed
+    # No external chart CDN: the page must work offline and under the read-only prod setup.
+    assert "https://" not in html and "cdn" not in html.lower()
+    assert 'src="http' not in html
 
 
 def test_every_string_has_urdu():

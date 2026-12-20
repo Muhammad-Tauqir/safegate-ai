@@ -4,9 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SafeGate AI</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap">
+  <script>
+  // Set Urdu RTL before first paint, so the page does not flash left-to-right on mobile.
+  try {
+    const saved = new URLSearchParams(location.search).get("lang") || localStorage.getItem("sg_lang");
+    if (saved === "ur") { document.documentElement.lang = "ur"; document.documentElement.dir = "rtl"; }
+  } catch (_) { /* storage blocked */ }
+  </script>
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -38,7 +42,7 @@
       </section>
 
       <section class="panel" id="panel-text" hidden>
-        <textarea id="text-input" data-i18n-ph="text_ph" style="margin-top:16px"></textarea>
+        <textarea id="text-input" dir="auto" data-i18n-ph="text_ph" style="margin-top:16px"></textarea>
       </section>
 
       <div class="row">

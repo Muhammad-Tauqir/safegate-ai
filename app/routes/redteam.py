@@ -20,6 +20,7 @@ from app.errors import ApiError
 from app.models import RedteamRound, RedteamSample, RuleRow
 from app.redteam import red_agent
 from app.redteam import runner as rt
+from app.redteam import runner as rt
 from app.sandbox_runner import Runner, get_runner
 
 router = APIRouter(prefix="/api/redteam")
@@ -98,6 +99,7 @@ def scoreboard(session: Session = Depends(get_session)) -> dict:
             misses[s.technique] = misses.get(s.technique, 0) + 1
     rules = session.exec(select(RuleRow).where(RuleRow.source == "learned")
                          .order_by(RuleRow.id.desc())).all()
+    origins = rule_store.rule_techniques(session)
     latest = rounds[-1] if rounds else None
     return {
         "current": {
@@ -111,6 +113,7 @@ def scoreboard(session: Session = Depends(get_session)) -> dict:
         "misses_by_technique": misses,
         "learned_rules": [{"id": r.id, "name": r.name, "kind": r.kind, "status": r.status,
                            "fp_count": r.fp_count,
+                           "technique": origins.get(r.name),
                            "created_at": r.created_at.isoformat() if r.created_at else None}
                           for r in rules],
     }

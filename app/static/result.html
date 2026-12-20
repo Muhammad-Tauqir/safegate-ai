@@ -5,9 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>SafeGate AI – Result</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap">
+  <script>
+  // Set Urdu RTL before first paint, so the page does not flash left-to-right on mobile.
+  try {
+    const saved = new URLSearchParams(location.search).get("lang") || localStorage.getItem("sg_lang");
+    if (saved === "ur") { document.documentElement.lang = "ur"; document.documentElement.dir = "rtl"; }
+  } catch (_) { /* storage blocked */ }
+  </script>
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -21,6 +25,8 @@
   <script>
   "use strict";
   const COLORS = { HIGH_RISK: "var(--high)", SUSPICIOUS: "var(--susp)", NO_THREATS_FOUND: "var(--none)" };
+  // Must match REMOVED_NAME in scripts/cleanup.py: after the TTL the DB no longer has the name.
+  const REMOVED_FILE_NAME = "(file name removed)";
   const id = new URLSearchParams(location.search).get("id") || "";
   let result = null;
 
@@ -92,7 +98,9 @@
     const info = el("table", {});
     if (r.file) {
       info.append(...[
-        row(t("file"), el("span", { class: "ltr" }, r.file.name)),
+        row(t("file"), r.file.name === REMOVED_FILE_NAME
+          ? el("span", {}, t("name_removed"))
+          : el("span", { class: "ltr" }, r.file.name)),
         row(t("type"), r.file.detected_mime ? el("span", { class: "ltr" }, `${r.file.detected_ext || "?"} (${r.file.detected_mime})`) : null),
         row(t("size"), el("span", { class: "ltr" }, formatSize(r.file.size))),
         row(t("sha"), el("code", {}, r.file.sha256)),

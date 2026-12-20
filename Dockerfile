@@ -34,6 +34,8 @@ COPY scripts/ /app/scripts/
 COPY testdata/clean/ /app/testdata/clean/
 # Hand-made macro template for the Red Team generators (#29).
 COPY testdata/risky/templates/ /app/testdata/risky/templates/
+# Base YARA rules listed by GET /api/rules (#58).
+COPY sandbox/rules/base/ /app/sandbox/rules/base/
 RUN chmod -R a+rX,go-w /app
 
 USER 1000:1000

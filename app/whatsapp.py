@@ -8,8 +8,8 @@ From, Body, NumMedia, MediaUrl0, MediaContentType0 and:
 - media: downloads it from Twilio only (HTTPS, Twilio hosts, auth sent to
   api.twilio.com only, redirects checked hop by hop, size capped) and runs the
   normal file scan;
-- a link or plain text: the link analyzer (#44) / message analyzer (#45) are
-  not built yet, so the bot says so politely;
+- a bare link: the link analyzer (#44); any other text: the message analyzer
+  (#45), which also checks the links inside it;
 - replies within Twilio's timeout: if a scan takes longer than REPLY_WAIT_S the
   webhook answers "Scanning…" and the result is sent later through the REST API.
 
@@ -45,9 +45,6 @@ AUTH_HOST = "api.twilio.com"
 MEDIA_HOST_SUFFIXES = (".twilio.com", ".twiliocdn.com")
 MEDIA_HOSTS = {"api.twilio.com", "media.twiliocdn.com", "mms.twiliocdn.com"}
 
-URL_RE = re.compile(r"(https?://|www\.)\S+|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|pk|net|org|top|xyz|info|io|co|me|app|link)\b(/\S*)?",
-                    re.IGNORECASE)
-
 # MediaContentType0 -> extension, so the file scan sees a claimed type like an upload.
 MIME_EXT = {
     "application/pdf": "pdf",
@@ -76,15 +73,12 @@ TEXT = {
         "todo": "What to do:",
         "cleaned": "Cleaned file:",
         "disclaimer": "(No scanner is perfect.)",
-        "scanning": "🛡️ SafeGate AI\nScanning your file… the result will follow in a moment.",
+        "scanning": "🛡️ SafeGate AI\nChecking it now… the result will follow in a moment.",
         "lang_set": "🛡️ SafeGate AI\nReplies are now in English. Send UR for Urdu.",
-        "help": ("🛡️ SafeGate AI\nForward me a file (PDF, Word, Excel, ZIP…) and I will check it "
-                 "for hidden risks.\nSend EN or UR to change the language."),
-        "link_soon": ("🛡️ SafeGate AI\nLink checking on WhatsApp is coming soon. For now, please "
-                      "forward the file itself."),
-        "text_soon": ("🛡️ SafeGate AI\nMessage checking on WhatsApp is coming soon. For now, please "
-                      "forward a file."),
+        "help": ("🛡️ SafeGate AI\nForward me a file, a link or a suspicious message and I will check it "
+                 "for risks.\nSend EN or UR to change the language."),
         "media_error": "🛡️ SafeGate AI\nI could not download that file. Please send it again.",
+        "ocr_empty": "🛡️ SafeGate AI\nI could not read any text in that image. Send a clearer screenshot of the message.",
         "too_large": "🛡️ SafeGate AI\nThat file is too large (max {mb} MB).",
         "busy": "🛡️ SafeGate AI\nThe scanner is busy. Please send the file again in a minute.",
         "failed": "🛡️ SafeGate AI\nThe scan could not finish. Please try again later.",
@@ -99,13 +93,12 @@ TEXT = {
         "todo": "کیا کریں:",
         "cleaned": "صاف شدہ فائل:",
         "disclaimer": "(کوئی بھی اسکینر مکمل نہیں ہوتا۔)",
-        "scanning": "🛡️ SafeGate AI\nآپ کی فائل چیک ہو رہی ہے… نتیجہ چند لمحوں میں بھیجا جائے گا۔",
+        "scanning": "🛡️ SafeGate AI\nچیک ہو رہا ہے… نتیجہ چند لمحوں میں بھیجا جائے گا۔",
         "lang_set": "🛡️ SafeGate AI\nاب جوابات اردو میں ہوں گے۔ انگریزی کے لیے EN بھیجیں۔",
-        "help": ("🛡️ SafeGate AI\nکوئی فائل (PDF، Word، Excel، ZIP…) بھیجیں، میں اس میں چھپے خطرات "
+        "help": ("🛡️ SafeGate AI\nکوئی فائل، لنک یا مشکوک پیغام بھیجیں، میں اس کے خطرات "
                  "چیک کروں گا۔\nزبان بدلنے کے لیے EN یا UR بھیجیں۔"),
-        "link_soon": "🛡️ SafeGate AI\nواٹس ایپ پر لنک کی جانچ جلد آ رہی ہے۔ ابھی کے لیے فائل خود بھیجیں۔",
-        "text_soon": "🛡️ SafeGate AI\nواٹس ایپ پر پیغام کی جانچ جلد آ رہی ہے۔ ابھی کے لیے فائل بھیجیں۔",
         "media_error": "🛡️ SafeGate AI\nفائل ڈاؤن لوڈ نہیں ہو سکی۔ براہ کرم دوبارہ بھیجیں۔",
+        "ocr_empty": "🛡️ SafeGate AI\nاس تصویر میں کوئی متن نہیں پڑھ سکا۔ پیغام کا واضح اسکرین شاٹ بھیجیں۔",
         "too_large": "🛡️ SafeGate AI\nفائل بہت بڑی ہے (زیادہ سے زیادہ {mb} MB)۔",
         "busy": "🛡️ SafeGate AI\nاسکینر مصروف ہے۔ ایک منٹ بعد فائل دوبارہ بھیجیں۔",
         "failed": "🛡️ SafeGate AI\nاسکین مکمل نہیں ہو سکا۔ بعد میں دوبارہ کوشش کریں۔",
@@ -215,14 +208,15 @@ def download_media(url: str, settings: Settings, client: httpx.Client | None = N
             client.close()
 
 
+def is_image_media(content_type: str | None) -> bool:
+    """True for Twilio image media, which goes through OCR and the message analyzer (#40)."""
+    return (content_type or "").split(";", 1)[0].strip().lower().startswith("image/")
+
+
 def media_filename(content_type: str | None) -> str:
     mime = (content_type or "").split(";")[0].strip().lower()
     ext = MIME_EXT.get(mime)
     return f"whatsapp_file.{ext}" if ext else "whatsapp_file"
-
-
-def looks_like_link(body: str) -> bool:
-    return bool(URL_RE.search(body or ""))
 
 
 # --- replies ----------------------------------------------------------------------

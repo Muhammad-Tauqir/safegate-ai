@@ -49,8 +49,11 @@ log = logging.getLogger("safegate.orchestrator")
 
 ANALYZE = ["python", "-I", "/app/analyze.py"]
 DISARM = ["python", "-I", "/app/disarm.py", "/job/input", "/job"]
+OCR = ["python", "-I", "/app/ocr.py", "/job/input", "/job/ocr.txt"]
 SANDBOX_JOB = "/job"  # where the job folder is mounted inside the container
 JSON_MAX_BYTES = 2 * 1024 * 1024  # evidence.json / disarm.json: anything bigger is not ours
+OCR_TEXT_MAX = 5000  # same cap as the message text API / message analyzer
+OCR_TEXT_BYTES = 64 * 1024
 FINDINGS_MAX = 200
 REMOVED_MAX = 10
 
@@ -128,6 +131,35 @@ def sandbox_failure(detail: str) -> Finding:
 
 def _short(value: object, limit: int = 100) -> str | None:
     return str(value)[:limit] if isinstance(value, str) and value else None
+
+
+def read_untrusted_text(path: Path, max_chars: int = OCR_TEXT_MAX) -> str | None:
+    """Text the sandbox wrote, or None if missing, a symlink, too big or unreadable."""
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > OCR_TEXT_BYTES:
+            return None
+        return path.read_text(encoding="utf-8", errors="replace")[:max_chars].strip()
+    except OSError:
+        return None
+
+
+def ocr_image(job: Job, runner: Runner, settings: Settings) -> str | None:
+    """Run OCR in the sandbox for a WhatsApp image. Returns text ('' if none) or None on failure.
+
+    The caller must hold a sandbox slot (orchestrator.sandbox_slot). OCR text is written to
+    <job>/ocr.txt and stays out of the frozen Evidence JSON contract.
+    """
+    result = runner.run(job.dir, OCR, "ocr")
+    if result.timed_out:
+        log.warning("ocr timed out after %.1f s", result.seconds)
+        return None
+    if result.returncode != 0:
+        log.warning("ocr exited %s: %s", result.returncode, result.stderr[-300:])
+        return None
+    text = read_untrusted_text(job.dir / "ocr.txt")
+    if text is None:
+        log.warning("ocr wrote no readable text file")
+    return text
 
 
 def parse_evidence(raw: object, base: FileInfo) -> tuple[FileInfo, list[Finding], list[str], bool]:
@@ -284,4 +316,58 @@ def scan_file(job: Job, session: Session, settings: Settings,
     )
     save_scan(session, result)
     log.info("scan %s: %s %d in %.1f s", job.job_id, result.verdict, result.score, time.monotonic() - started)
+    return result
+
+
+def scan_url(url: str, lang: str, session: Session, settings: Settings,
+             explain: Explain | None = None, **analyzer_kw) -> ScanResult:
+    """Link analyzer -> scoring -> explanation -> stored ScanResult (type=url; issue #44).
+
+    Raises link_analyzer.BadUrl for input that is not an http(s) link.
+    """
+    from app import link_analyzer
+    from app.explain_cache import url_key
+    from app.intake import new_job_id
+    from app.models import ScanType
+
+    started = time.monotonic()
+    report = link_analyzer.analyze_url(url, settings, session, **analyzer_kw)
+    scored = score_findings(report.findings, settings)
+    explanation = explain_cached(
+        session, url_key(report.info.input), lang, scored.verdict, scored.score, scored.findings,
+        lambda: _explain(explain or explainer.explain, scored.verdict, scored.score, scored.findings, lang),
+    )
+    result = ScanResult(
+        job_id=new_job_id(), type=ScanType.url, verdict=scored.verdict, score=scored.score,
+        findings=scored.findings, explanation=explanation, url=report.info,
+        checks_run=["link"], created_at=datetime.now(timezone.utc),
+    )
+    save_scan(session, result)
+    log.info("url scan %s: %s %d in %.1f s", result.job_id, result.verdict, result.score, time.monotonic() - started)
+    return result
+
+
+def scan_text(text: str, lang: str, session: Session, settings: Settings,
+              explain: Explain | None = None, **analyzer_kw) -> ScanResult:
+    """Message analyzer -> scoring -> explanation -> stored ScanResult (type=text; issue #45)."""
+    from app import message_analyzer
+    from app.explain_cache import text_key
+    from app.intake import new_job_id
+    from app.models import ScanType
+
+    started = time.monotonic()
+    report = message_analyzer.analyze_message(text, settings, session, **analyzer_kw)
+    scored = score_findings(report.findings, settings)
+    explanation = explain_cached(
+        session, text_key(text), lang, scored.verdict, scored.score, scored.findings,
+        lambda: _explain(explain or explainer.explain, scored.verdict, scored.score, scored.findings, lang),
+    )
+    result = ScanResult(
+        job_id=new_job_id(), type=ScanType.text, verdict=scored.verdict, score=scored.score,
+        findings=scored.findings, explanation=explanation, text=report.info,
+        checks_run=["message", *(["link"] if report.info.urls_found else [])],
+        created_at=datetime.now(timezone.utc),
+    )
+    save_scan(session, result)
+    log.info("text scan %s: %s %d in %.1f s", result.job_id, result.verdict, result.score, time.monotonic() - started)
     return result

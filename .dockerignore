@@ -15,5 +15,8 @@ testdata/expected.json
 testdata/demo
 tests
 docs
-sandbox
+sandbox/*
+!sandbox/rules
+sandbox/rules/*
+!sandbox/rules/base
 *.md
