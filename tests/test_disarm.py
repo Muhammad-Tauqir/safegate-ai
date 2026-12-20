@@ -334,4 +334,22 @@ def test_clean_pdf_passes_through(tmp_path):
         import build_testdata
         data = build_testdata._save_pdf(build_testdata._new_pdf("Plain"))
     _, report = run_disarm(tmp_path, data)
-    assert report == {"removed": [], "output": "cleaned.pdf"}
+    assert report["removed"] == [] and report["output"] == "cleaned.pdf"
+
+
+def test_pdf_flatten_is_image_only_and_optional(tmp_path):
+    """#25: when pdftoppm + img2pdf are available, disarm also writes flattened.pdf."""
+    pikepdf = pytest.importorskip("pikepdf")
+    pytest.importorskip("img2pdf")
+    pytest.importorskip("PIL")
+    import shutil
+    if not shutil.which("pdftoppm"):
+        pytest.skip("pdftoppm not installed on this host (covered in sandbox image tests)")
+    _, report = run_disarm(tmp_path, risky_pdf())
+    assert report["output"] == "cleaned.pdf" and report["flattened"] == "flattened.pdf"
+    path = tmp_path / "flattened.pdf"
+    assert path.is_file() and path.read_bytes().startswith(b"%PDF")
+    with pikepdf.open(path) as flat:
+        assert len(flat.pages) == 1
+        fonts = flat.pages[0].obj.Resources.get("/Font") if flat.pages[0].obj.get("/Resources") else None
+        assert not fonts, "flattened PDF must be pages of images, not text"

@@ -8,3 +8,5 @@ openpyxl>=3.1
 # OCR for WhatsApp screenshots (#40). Debian provides tesseract-ocr + urd in the Dockerfile.
 pytesseract>=0.3.13
 Pillow>=10.0
+# Maximum-safety PDF flatten: pdftoppm images -> image-only PDF (#25).
+img2pdf>=0.5

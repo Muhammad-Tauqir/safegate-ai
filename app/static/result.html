@@ -69,7 +69,16 @@
       const d = r.disarm;
       const box = el("div", { class: "card" }, el("h2", {}, t("cleaned")));
       if (d.available && d.download_url && d.download_url.startsWith("/api/download/")) {
-        box.append(el("a", { class: "btn", href: d.download_url, download: "" }, t("download")));
+        const dl = el("a", { class: "btn", href: d.download_url, download: "" }, t("download"));
+        box.append(dl);
+        const isPdf = r.file && (r.file.detected_ext === "pdf" || String(r.file.detected_mime || "").includes("pdf"));
+        if (isPdf) {
+          const cb = el("input", { type: "checkbox", id: "flatten-toggle" });
+          cb.addEventListener("change", () => {
+            dl.setAttribute("href", cb.checked ? d.download_url + "?flatten=1" : d.download_url);
+          });
+          box.append(el("label", { class: "toggle-row", for: "flatten-toggle" }, cb, " ", t("flatten_pdf")));
+        }
       } else {
         box.append(el("p", {}, t("no_download") + (d.note ? `: ${d.note}` : "")));
       }
