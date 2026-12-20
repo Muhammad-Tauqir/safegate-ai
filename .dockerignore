@@ -1,5 +1,5 @@
 # Build context for the app image (Dockerfile). app/, scripts/, requirements.txt
-# and testdata/clean/ are copied; this keeps secrets and bulk out of the context.
+# testdata/clean/ and testdata/risky/templates/ are copied; this keeps secrets and bulk out of the context.
 .env
 .env.*
 .git
@@ -10,7 +10,7 @@ venv
 **/*.py[cod]
 .pytest_cache
 data
-testdata/risky
+testdata/risky/generated
 testdata/expected.json
 testdata/demo
 tests

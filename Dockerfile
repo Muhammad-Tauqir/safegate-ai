@@ -32,6 +32,8 @@ COPY app/ /app/app/
 COPY scripts/ /app/scripts/
 # Trusted clean fixtures for Rule Agent validation (#32).
 COPY testdata/clean/ /app/testdata/clean/
+# Hand-made macro template for the Red Team generators (#29).
+COPY testdata/risky/templates/ /app/testdata/risky/templates/
 RUN chmod -R a+rX,go-w /app
 
 USER 1000:1000
