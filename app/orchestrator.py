@@ -313,3 +313,29 @@ def scan_url(url: str, lang: str, session: Session, settings: Settings,
     save_scan(session, result)
     log.info("url scan %s: %s %d in %.1f s", result.job_id, result.verdict, result.score, time.monotonic() - started)
     return result
+
+
+def scan_text(text: str, lang: str, session: Session, settings: Settings,
+              explain: Explain | None = None, **analyzer_kw) -> ScanResult:
+    """Message analyzer -> scoring -> explanation -> stored ScanResult (type=text; issue #45)."""
+    from app import message_analyzer
+    from app.explain_cache import text_key
+    from app.intake import new_job_id
+    from app.models import ScanType
+
+    started = time.monotonic()
+    report = message_analyzer.analyze_message(text, settings, session, **analyzer_kw)
+    scored = score_findings(report.findings, settings)
+    explanation = explain_cached(
+        session, text_key(text), lang, scored.verdict, scored.score, scored.findings,
+        lambda: _explain(explain or explainer.explain, scored.verdict, scored.score, scored.findings, lang),
+    )
+    result = ScanResult(
+        job_id=new_job_id(), type=ScanType.text, verdict=scored.verdict, score=scored.score,
+        findings=scored.findings, explanation=explanation, text=report.info,
+        checks_run=["message", *(["link"] if report.info.urls_found else [])],
+        created_at=datetime.now(timezone.utc),
+    )
+    save_scan(session, result)
+    log.info("text scan %s: %s %d in %.1f s", result.job_id, result.verdict, result.score, time.monotonic() - started)
+    return result
