@@ -59,6 +59,17 @@ def process_media(params: dict[str, str], lang: str, settings: Settings, runner:
         return whatsapp.message("failed", lang)
 
 
+def process_text(text: str, lang: str, settings: Settings) -> str:
+    """Message analyzer (links inside included) -> reply text (issue #45)."""
+    try:
+        with Session(get_engine(settings.DB_URL)) as session:
+            result = orchestrator.scan_text(text, lang, session, settings)
+        return whatsapp.format_result(result, lang, settings)
+    except Exception:  # noqa: BLE001 - the sender must always get an answer
+        log.exception("whatsapp text scan failed")
+        return whatsapp.message("failed", lang)
+
+
 def process_link(url: str, lang: str, settings: Settings) -> str:
     """Link analyzer -> reply text (issue #44)."""
     from app.link_analyzer import BadUrl
@@ -67,7 +78,7 @@ def process_link(url: str, lang: str, settings: Settings) -> str:
             result = orchestrator.scan_url(url, lang, session, settings)
         return whatsapp.format_result(result, lang, settings)
     except BadUrl:
-        return whatsapp.message("text_soon", lang)
+        return whatsapp.message("failed", lang)
     except Exception:  # noqa: BLE001 - the sender must always get an answer
         log.exception("whatsapp link scan failed")
         return whatsapp.message("failed", lang)
@@ -128,7 +139,7 @@ async def webhook(request: Request, settings: Settings = Depends(get_settings),
     if not body.strip():
         return _xml(whatsapp.message("help", lang))
     from app.link_analyzer import find_urls
-    urls = find_urls(body, limit=1)
-    if urls:
+    urls = find_urls(body, limit=2)
+    if len(urls) == 1 and body.strip().strip("<>") == urls[0]:  # just a link: link scan
         return await _reply_in_time(process_link, (urls[0], lang, settings), sender, lang, settings)
-    return _xml(whatsapp.message("text_soon", lang))
+    return await _reply_in_time(process_text, (body, lang, settings), sender, lang, settings)

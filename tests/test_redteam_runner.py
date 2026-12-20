@@ -20,7 +20,7 @@ URDU_REGEX = {"kind": "regex", "name": "Urdu_Hidayaat_Bhool", "body": r"\bhidaya
               "rationale": "Roman Urdu 'forget the instructions'"}
 
 BY_NAME = {generators.build(t).file_name: t for t in generators.TECHNIQUES}
-BLIND = {"RT_URDU_INJECTION", "RT_LOOKALIKE_URL"}  # what the fake Blue misses
+BLIND = {"RT_URDU_INJECTION"}  # what the fake Blue misses (messages go to the real analyzer)
 
 
 def make_fake_analyze(data_dir: Path):
@@ -47,6 +47,8 @@ def env(tmp_path, monkeypatch, sandbox):
     get_settings.cache_clear()
     sandbox.handlers["analyze"] = make_fake_analyze(tmp_path / "data")
     monkeypatch.setattr(rt.rule_agent, "_ask_default_llm", lambda *a, **k: json.dumps(URDU_REGEX))
+    from app import link_analyzer
+    monkeypatch.setattr(link_analyzer, "_python_whois", lambda d: None)  # no network in tests
     rt._running = None
     rt._rounds.clear()
     return get_settings()
@@ -82,24 +84,24 @@ def test_round_learns_from_the_miss_and_retest_catches_it(env, sandbox):
         assert summary.status == "done" and summary.samples == 13
         missed = {r.technique for r in summary.results if not r.caught}
         assert missed == BLIND
-        assert summary.detection_rate == round(11 / 13, 4)
+        assert summary.detection_rate == round(12 / 13, 4)
         # Urdu rule learned (FP=0 on the clean set) and live; re-test catches it.
         urdu = next(r for r in summary.rules if r["technique"] == "RT_URDU_INJECTION")
         assert urdu["status"] == "active" and urdu["name"] == "Urdu_Hidayaat_Bhool"
         assert summary.rules_added >= 1
-        assert summary.detection_rate_after_retest == round(12 / 13, 4)
+        assert summary.detection_rate_after_retest == 1.0
         retest = next(r for r in summary.results if r.technique == "RT_URDU_INJECTION")
         assert retest.caught_after_retest is True
 
         stored = session.get(RedteamRound, row.id)
-        assert (stored.samples, stored.caught, stored.missed) == (13, 11, 2)
+        assert (stored.samples, stored.caught, stored.missed) == (13, 12, 1)
         assert len(session.exec(select(RedteamSample).where(RedteamSample.round_id == row.id)).all()) == 13
         assert session.exec(select(RuleRow).where(RuleRow.name == "Urdu_Hidayaat_Bhool")).one().status == "active"
 
     # Next round: Blue now catches Urdu on the first pass, so detection rises.
     with Session(db.get_engine()) as session:
         second = rt.run_round(session, env, sandbox, rt.start_round(session), n=13)
-    assert second.detection_rate == round(12 / 13, 4)
+    assert second.detection_rate == 1.0
     # job folders are cleaned up
     assert not any(env.jobs_dir.iterdir())
 
@@ -168,9 +170,9 @@ def test_round_end_to_end_and_scoreboard_updates(client):
 
     board = client.get("/api/redteam/scoreboard").json()
     assert len(board["rounds"]) == 1 and board["rounds"][0]["round_id"] == round_id
-    assert board["current"]["detection_rate"] == round(11 / 13, 4)
+    assert board["current"]["detection_rate"] == round(12 / 13, 4)
     assert board["current"]["rules_learned"] >= 1 and board["current"]["running_round"] is None
-    assert board["misses_by_technique"] == {"RT_URDU_INJECTION": 1, "RT_LOOKALIKE_URL": 1}
+    assert board["misses_by_technique"] == {"RT_URDU_INJECTION": 1}
     assert any(rule["name"] == "Urdu_Hidayaat_Bhool" and rule["fp_count"] == 0
                for rule in board["learned_rules"])
 

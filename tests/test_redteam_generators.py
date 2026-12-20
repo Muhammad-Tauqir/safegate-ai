@@ -113,8 +113,8 @@ def _image_present() -> bool:
                           capture_output=True).returncode == 0
 
 
-# Message-mode samples need app.message_analyzer / link_analyzer (#44, #45).
-KNOWN_GAPS = {"RT_LOOKALIKE_URL"}
+# Message-mode samples go to the message analyzer, not the file sandbox (tests/test_message_analyzer.py).
+KNOWN_GAPS = {t for t, tech in g.TECHNIQUES.items() if tech.input_mode == "message"}
 
 
 @pytest.mark.skipif(not _image_present(), reason="docker or safegate-sandbox:latest not available")
