@@ -135,3 +135,37 @@ async def save_upload(upload: UploadFile, lang: str, settings: Settings) -> Job:
         raise
     finally:
         await upload.close()
+
+
+def save_bytes(data: bytes, filename: str | None, lang: str, settings: Settings) -> Job:
+    """Same job folder as save_upload, for bytes already in memory (WhatsApp media, #38).
+
+    Raises ApiError 400/413 like save_upload.
+    """
+    if len(data) > settings.max_upload_bytes:
+        raise ApiError(413, "file_too_large", f"The file is larger than {settings.MAX_UPLOAD_MB} MB.")
+    if not data:
+        raise ApiError(400, "empty_file", "The file is empty.")
+    job_id = new_job_id()
+    job_dir = settings.jobs_dir / job_id
+    job_dir.mkdir(parents=True, exist_ok=False)
+    try:
+        (job_dir / "input").write_bytes(data)
+        job = Job(
+            job_id=job_id,
+            dir=job_dir,
+            original_name=(filename or "")[:255],
+            display_name=sanitize_name(filename),
+            claimed_ext=claimed_extension(filename),
+            size=len(data),
+            sha256=hashlib.sha256(data).hexdigest(),
+            lang=lang,
+            created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        )
+        (job_dir / "meta.json").write_text(json.dumps(job.meta(), ensure_ascii=False, indent=2), encoding="utf-8")
+        (job_dir / "input").chmod(0o644)
+        hand_to_sandbox(job_dir)
+        return job
+    except BaseException:
+        shutil.rmtree(job_dir, ignore_errors=True)
+        raise
