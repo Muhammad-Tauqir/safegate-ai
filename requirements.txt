@@ -12,3 +12,6 @@ twilio>=9.0
 rapidfuzz>=3.9
 tldextract>=5.1
 python-whois>=0.9
+# Rule Agent validator: compile YARA and extract text from trusted clean fixtures (#32).
+yara-python>=4.5,<5
+pikepdf>=9.0

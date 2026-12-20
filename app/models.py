@@ -270,7 +270,7 @@ class RuleRow(SQLModel, table=True):
     kind: str  # yara | heuristic
     body: str
     source: str = "base"  # base | learned
-    status: str = "active"  # active | rejected
+    status: str = "active"  # active | pending | rejected
     fp_count: int = 0
     created_at: datetime = _time_col()
 

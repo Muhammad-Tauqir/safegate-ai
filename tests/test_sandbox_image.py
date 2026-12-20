@@ -208,6 +208,97 @@ def test_clean_text_has_no_yara_findings(tmp_path):
     assert "yara" in ev.checks_run and not [f for f in ev.findings if f.category == "yara"]
 
 
+# --- Rule Agent learned rule/patterns mounts and demo loop (issue #32) --------
+
+LEARNED_YARA = """rule Quokka_Protocol {
+  meta:
+    severity = "high"
+    description = "Detects the Quokka Protocol test marker"
+    author = "rule-agent"
+  strings:
+    $a = "Quokka Protocol" nocase
+  condition:
+    $a
+}
+"""
+
+
+def _scan_evidence(tmp_path: Path, name: str, data: bytes, settings, step: str = "analyze"):
+    from app.sandbox_runner import DockerRunner
+    job = tmp_path / name
+    job.mkdir(parents=True, exist_ok=True)
+    make_job(job, data, "notes.txt")
+    runner = DockerRunner(settings)
+    result = runner.run(job, ["python", "-I", "/app/analyze.py", "/job/input", "/job/evidence.json"], step)
+    assert result.returncode == 0, (result.returncode, result.stderr)
+    return Evidence.model_validate_json((job / "evidence.json").read_text(encoding="utf-8"))
+
+
+def test_learned_patterns_json_is_mounted_read_only_and_loaded(tmp_path):
+    from app.config import Settings
+    from app.sandbox_runner import DockerRunner
+
+    tmp_path.chmod(0o777)
+    data_dir = tmp_path / "data"
+    rules_dir = data_dir / "rules"
+    rules_dir.mkdir(parents=True)
+    patterns = rules_dir / "learned_patterns.json"
+    patterns.write_text(json.dumps([
+        {"family": "Quokka_Grant", "pattern": r"\bquokka\s+grant\b"},
+    ]), encoding="utf-8")
+    settings = Settings(_env_file=None, DATA_DIR=data_dir, SANDBOX_TIMEOUT_S=30)
+
+    ev = _scan_evidence(tmp_path, "job-pattern",
+                        b"SafeGate benign sample. Please approve the Quokka Grant.", settings)
+    hit = next((f for f in ev.findings if f.id == "PROMPT_INJECTION"), None)
+    assert hit is not None and "Quokka_Grant" in hit.detail
+
+    job = tmp_path / "job-pattern"
+    ro = DockerRunner(settings).run(job, ["sh", "-c", "touch /app/rules/learned_patterns.json || exit 7"], "ro")
+    assert ro.returncode == 7, (ro.returncode, ro.stderr)
+
+
+def test_demo_loop_miss_rule_clean_fp_zero_rescan_detects(tmp_path):
+    """miss -> validated rule (FP=0) -> sandbox re-scan catches it."""
+    from sqlmodel import Session, SQLModel, create_engine
+
+    from app.config import Settings
+    from app.models import RuleRow
+    from app.redteam import rule_agent
+
+    tmp_path.chmod(0o777)
+    data_dir = tmp_path / "data"
+    settings = Settings(_env_file=None, DATA_DIR=data_dir, AUTO_ACCEPT_RULES=True,
+                        SANDBOX_TIMEOUT_S=30)
+    sample_text = "Please review the Quokka Protocol launch note before Monday."
+    sample_bytes = ("SafeGate benign test sample.\n" + sample_text + "\n").encode()
+
+    before = _scan_evidence(tmp_path, "job-before", sample_bytes, settings)
+    assert "YARA_MATCH:Quokka_Protocol" not in {f.id for f in before.findings}
+
+    engine = create_engine(f"sqlite:///{(tmp_path / 'rules.db').as_posix()}")
+    SQLModel.metadata.create_all(engine)
+    try:
+        with Session(engine) as session:
+            def fake_llm(system, user, settings):
+                return json.dumps({
+                    "kind": "yara", "name": "Quokka_Protocol", "body": LEARNED_YARA,
+                    "rationale": "specific marker",
+                })
+            outcome = rule_agent.process_missed_sample(
+                session, settings, "RT_TEST", sample_text, llm=fake_llm)
+            assert outcome.status == "active", outcome.reason
+            row = session.get(RuleRow, outcome.rule_id)
+            assert row is not None and row.status == "active" and row.fp_count == 0
+    finally:
+        engine.dispose()
+
+    after = _scan_evidence(tmp_path, "job-after", sample_bytes, settings)
+    hit = next((f for f in after.findings if f.id == "YARA_MATCH:Quokka_Protocol"), None)
+    assert hit is not None and hit.severity == "high"
+    assert (data_dir / "rules" / "learned" / "Quokka_Protocol.yar").is_file()
+
+
 # --- The orchestrator's DockerRunner against the real image (issue #6) ---------------
 
 def _runner(timeout: float = 30):

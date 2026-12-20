@@ -30,6 +30,8 @@ RUN groupadd --gid 1000 safegate \
 WORKDIR /app
 COPY app/ /app/app/
 COPY scripts/ /app/scripts/
+# Trusted clean fixtures for Rule Agent validation (#32).
+COPY testdata/clean/ /app/testdata/clean/
 RUN chmod -R a+rX,go-w /app
 
 USER 1000:1000

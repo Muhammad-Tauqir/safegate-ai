@@ -75,12 +75,20 @@ class DockerRunner:
         # The host's Docker resolves the -v path, so it must be absolute. In the app container
         # /data is the same path on the host (docker-compose.yml).
         host_dir = Path(job_dir).resolve()
+        volumes = ["-v", f"{host_dir}:/job:rw"]
+        # Active learned rules written by the Rule Agent (#32), mounted read-only.
+        learned_dir = self.settings.DATA_DIR / "rules" / "learned"
+        if learned_dir.is_dir():
+            volumes += ["-v", f"{learned_dir.resolve()}:/app/rules/learned:ro"]
+        patterns = self.settings.DATA_DIR / "rules" / "learned_patterns.json"
+        if patterns.is_file():
+            volumes += ["-v", f"{patterns.resolve()}:/app/rules/learned_patterns.json:ro"]
         return [
             self.settings.DOCKER_BIN, "run",
             "--name", name,
             "--label", "safegate.sandbox=1",
             *hardening_flags(),
-            "-v", f"{host_dir}:/job:rw",
+            *volumes,
             self.settings.SANDBOX_IMAGE,
             *argv,
         ]

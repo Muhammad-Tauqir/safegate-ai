@@ -47,6 +47,9 @@ class Settings(BaseSettings):
 
     ADMIN_TOKEN: str = "change-me"
     AUTO_ACCEPT_RULES: bool = False
+    # Trusted clean fixtures the Rule Agent validates proposed rules against (#32).
+    # The app Docker image copies testdata/clean here; env can point elsewhere locally.
+    CLEAN_TESTDATA_DIR: Path = APP_DIR.parent / "testdata" / "clean"
 
     # Scoring (specs.md 8.11). Tune with scripts/eval.py; override as JSON in .env,
     # e.g. SCORE_WEIGHTS={"critical":50,"high":30,"medium":15,"low":5,"info":0}
