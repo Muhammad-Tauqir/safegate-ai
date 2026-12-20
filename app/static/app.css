@@ -1,8 +1,16 @@
 /* SafeGate UI (specs.md 8.18). Mobile first. Verdict colours from the spec only. */
+/* Noto Nastaliq Urdu (SIL OFL 1.1) is bundled, so Urdu renders offline on Android and iPhone. */
+@font-face {
+  font-family: "Noto Nastaliq Urdu";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/NotoNastaliqUrdu-arabic.woff2") format("woff2");
+}
 :root {
   --high: #D93025; --susp: #F29900; --none: #5F6368;
   --ink: #202124; --muted: #5f6368; --line: #dadce0; --bg: #f8f9fa; --card: #fff; --accent: #1a73e8;
-  --ur-font: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", serif;
+  --ur-font: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Geeza Pro", "Noto Naskh Arabic", serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
@@ -23,6 +31,7 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 32px 16px; text-align: center; cursor: pointer; }
 .drop.over { border-color: var(--accent); background: #e8f0fe; }
 textarea, input[type=url] { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+html[lang="ur"] textarea, html[lang="ur"] input[type=url] { font-family: var(--ur-font); line-height: 2.1; }
 textarea { min-height: 120px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .error { color: var(--high); margin-top: 12px; }
