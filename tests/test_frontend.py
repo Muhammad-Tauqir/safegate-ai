@@ -12,7 +12,7 @@ STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 client = TestClient(create_app())
 
 
-@pytest.mark.parametrize("path", ["/", "/result.html", "/app.js", "/app.css"])
+@pytest.mark.parametrize("path", ["/", "/result.html", "/scoreboard.html", "/app.js", "/app.css"])
 def test_pages_are_served(path):
     assert client.get(path).status_code == 200
 
@@ -55,6 +55,16 @@ def test_urdu_rtl_and_nastaliq_font():
     for fallback in ("Geeza Pro", "Urdu Typesetting", "Jameel Noori Nastaleeq", "serif"):
         assert fallback in css
     assert client.get("/fonts/NotoNastaliqUrdu-arabic.woff2").status_code == 200
+
+
+def test_scoreboard_page_has_controls_charts_and_rules_table():
+    html = (STATIC / "scoreboard.html").read_text(encoding="utf-8")
+    for needed in ("sb-run", "sb-progress", "sb-line", "sb-bars", "sb-rules",
+                   "/api/redteam/round", "/api/redteam/scoreboard", "X-Admin-Token"):
+        assert needed in html, needed
+    # No external chart CDN: the page must work offline and under the read-only prod setup.
+    assert "https://" not in html and "cdn" not in html.lower()
+    assert 'src="http' not in html
 
 
 def test_every_string_has_urdu():

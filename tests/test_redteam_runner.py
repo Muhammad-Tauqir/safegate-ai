@@ -174,6 +174,7 @@ def test_round_end_to_end_and_scoreboard_updates(client):
     assert board["current"]["rules_learned"] >= 1 and board["current"]["running_round"] is None
     assert board["misses_by_technique"] == {"RT_URDU_INJECTION": 1}
     assert any(rule["name"] == "Urdu_Hidayaat_Bhool" and rule["fp_count"] == 0
+               and rule["technique"] == "RT_URDU_INJECTION"
                for rule in board["learned_rules"])
 
     # Second round: detection goes up on the scoreboard.
