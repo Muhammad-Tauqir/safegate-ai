@@ -20,6 +20,6 @@ Live site: `https://safegate-ai.duckdns.org` (captured 20 Dec 2026).
 
 ## Still to do outside the repo (Drive)
 
-1. Create the shared Google Drive folder and upload: `docs/SafeGate_AI_Slides.pptx`, the PRD export, the video (#52), `docs/description.md` and the real screenshots.
+1. Create the shared Google Drive folder and upload: `docs/SafeGate_AI_Hackathon_Presentation.pptx`, the PRD export, the video (#52), `docs/description.md` and the real screenshots.
 2. Set sharing to **Anyone with the link can view**, then open the folder link in an incognito window.
 3. Have the README (#49) reference `docs/screenshots/` (upload page, EN + UR results, scoreboard, WhatsApp).

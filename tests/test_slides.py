@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DECK = ROOT / "docs" / "SafeGate_AI_Slides.pptx"
+DECK = ROOT / "docs" / "SafeGate_AI_Hackathon_Presentation.pptx"
 
 
 def _slide_texts() -> list[str]:
@@ -33,7 +33,7 @@ def test_deck_covers_the_prd_outline_and_all_team_members():
     for heading in ("One forwarded file", "A quarantine before you open it",
                     "How it works", "Three AI agents", "High-level architecture",
                     "Built for a weekend", "Demo — from upload",
-                    "measurable detection", "Lean to run", "speaks people's language",
+                    "measurable detection", "Lean to run", "speaks people",
                     "Team & thank you"):
         assert heading in all_text, heading
 

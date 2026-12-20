@@ -42,7 +42,7 @@
 - **Live Deployment:** https://safegate-ai.duckdns.org
 - **Health Check Endpoint:** https://safegate-ai.duckdns.org/health
 - **Demo Video (3 min):** _Pending recording (#52)_
-- **Presentation Slides:** [docs/SafeGate_AI_Slides.pptx](docs/SafeGate_AI_Slides.pptx)
+- **Presentation Slides:** [docs/SafeGate_AI_Hackathon_Presentation.pptx](docs/SafeGate_AI_Hackathon_Presentation.pptx)
 
 ---
 
