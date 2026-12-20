@@ -12,8 +12,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # libmagic1: real file type from content (python-magic)
+# tesseract-ocr-urd: OCR for WhatsApp screenshots, English + Urdu (issue #40)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libmagic1 \
+      tesseract-ocr tesseract-ocr-eng tesseract-ocr-urd \
  && rm -rf /var/lib/apt/lists/*
 
 # No compiler in the image: every package has prebuilt wheels for amd64 and arm64.
@@ -30,7 +32,7 @@ RUN groupadd --gid 1000 sandbox \
 # Code and rules are owned by root and read-only for the sandbox user. No secrets are
 # copied: the build context is this folder only, and nothing here reads env keys.
 WORKDIR /app
-COPY analyze.py disarm.py /app/
+COPY analyze.py disarm.py ocr.py /app/
 COPY analyzers/ /app/analyzers/
 COPY rules/ /app/rules/
 RUN python -m compileall -q /app \

@@ -1,8 +1,16 @@
 /* SafeGate UI (specs.md 8.18). Mobile first. Verdict colours from the spec only. */
+/* Noto Nastaliq Urdu (SIL OFL 1.1) is bundled, so Urdu renders offline on Android and iPhone. */
+@font-face {
+  font-family: "Noto Nastaliq Urdu";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/NotoNastaliqUrdu-arabic.woff2") format("woff2");
+}
 :root {
   --high: #D93025; --susp: #F29900; --none: #5F6368;
   --ink: #202124; --muted: #5f6368; --line: #dadce0; --bg: #f8f9fa; --card: #fff; --accent: #1a73e8;
-  --ur-font: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", serif;
+  --ur-font: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Geeza Pro", "Noto Naskh Arabic", serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
@@ -23,6 +31,7 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 32px 16px; text-align: center; cursor: pointer; }
 .drop.over { border-color: var(--accent); background: #e8f0fe; }
 textarea, input[type=url] { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+html[lang="ur"] textarea, html[lang="ur"] input[type=url] { font-family: var(--ur-font); line-height: 2.1; }
 textarea { min-height: 120px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .error { color: var(--high); margin-top: 12px; }
@@ -46,3 +55,20 @@ details summary { cursor: pointer; font-weight: 600; }
 .ltr { direction: ltr; unicode-bidi: isolate; }
 .disclaimer { font-size: .88rem; color: var(--muted); border-inline-start: 3px solid var(--line); padding-inline-start: 10px; }
 @media (max-width: 560px) { .hide-sm { display: none; } }
+
+/* scoreboard (issue #37) */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.metric { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.metric .value { font-size: 1.35rem; font-weight: 700; }
+.metric .label { color: var(--muted); font-size: .85rem; }
+input[type=number] { width: 90px; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.progress { height: 10px; background: #eee; border-radius: 5px; overflow: hidden; margin-top: 12px; }
+.progress > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.chart { width: 100%; height: auto; display: block; }
+.bar-row { display: grid; grid-template-columns: minmax(120px, 1.3fr) 3fr auto; gap: 10px; align-items: center; margin: 6px 0; font-size: .9rem; }
+.bar-track { background: #eee; border-radius: 4px; height: 14px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--susp); border-radius: 4px; }
+.fp-ok { color: #b06000; font-weight: 700; }
+.status-active { color: var(--accent); font-weight: 600; }
+.status-pending { color: #b06000; font-weight: 600; }
+.status-rejected { color: var(--high); font-weight: 600; }

@@ -19,7 +19,7 @@ from app.config import STATIC_DIR, get_settings
 from app.db import dispose_engines, get_engine
 from app.errors import ERROR_CODES, ApiError, error_response
 from app.ratelimit import RateLimiter, is_scan_request, retry_after_header
-from app.routes import download, redteam, scan, whatsapp
+from app.routes import download, redteam, rules, scan, whatsapp
 
 __all__ = ["ApiError", "app", "create_app"]
 
@@ -110,6 +110,7 @@ def create_app() -> FastAPI:
     app.include_router(scan.router)
     app.include_router(download.router)
     app.include_router(redteam.router)
+    app.include_router(rules.router)
     app.include_router(whatsapp.router)
 
     # Static frontend last, so /api/* and /health are matched first.
