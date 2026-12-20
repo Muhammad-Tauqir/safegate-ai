@@ -52,10 +52,16 @@ def make_job(tmp_path: Path, data: bytes, name: str) -> Path:
 
 def test_dependencies_import():
     r = docker_run(IMAGE, "python", "-I", "-c",
-                   "import magic, yara, oletools.olevba, pikepdf, docx, openpyxl;"
+                   "import magic, yara, oletools.olevba, pikepdf, docx, openpyxl, pytesseract, PIL;"
                    "print(magic.from_buffer(b'%PDF-1.4', mime=True))")
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "application/pdf"
+
+
+def test_tesseract_has_english_and_urdu_language_packs():
+    r = docker_run(IMAGE, "sh", "-c", "tesseract --version | head -n 1; tesseract --list-langs")
+    assert r.returncode == 0, r.stderr
+    assert "eng" in r.stdout.split() and "urd" in r.stdout.split(), r.stdout
 
 
 def test_runs_as_uid_1000_without_secrets():
@@ -645,3 +651,22 @@ def test_redteam_round_miss_learn_retest_detection_rises(tmp_path):
     assert by_tech["RT_URDU_INJECTION"].caught_after_retest is True
     assert summary.detection_rate_after_retest > summary.detection_rate
     assert second.detection_rate > summary.detection_rate
+
+
+def test_ocr_reads_scam_screenshot_and_message_analyzer_flags_it(tmp_path):
+    """Issue #40 done-when: a screenshot of a scam SMS is OCR'd and analysed as a message."""
+    from app import message_analyzer
+    from app.config import Settings
+
+    root = Path(__file__).resolve().parent.parent
+    data = (root / "testdata" / "scam_sms_screenshot.png").read_bytes()
+    job = make_job(tmp_path, data, "scam_sms.png")
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE,
+                   "python", "-I", "/app/ocr.py", "/job/input", "/job/ocr.txt")
+    assert r.returncode == 0, r.stderr
+    text = (job / "ocr.txt").read_text(encoding="utf-8")
+    assert "BISP" in text and "OTP" in text and "CNIC" in text
+    settings = Settings(_env_file=None, GROQ_API_KEY="", GEMINI_API_KEY="")
+    report = message_analyzer.analyze_message(text, settings, None, use_llm=False)
+    ids = {f.id for f in report.findings}
+    assert {"SCAM_CREDENTIAL_REQUEST", "SCAM_PRIZE", "SCAM_URGENCY"} <= ids
