@@ -1,3 +1,8 @@
+# Brand assets
+
+- `docs/brand/hero.png` — banner illustration used in the README (cropped above the old generic icon labels/tagline)
+- `docs/brand/logo.png` / `logo-192.png` — SG hexagon logo mark (also used as the app header mark and favicon)
+
 # Screenshots (issue #56)
 
 Live site: `https://safegate-ai.duckdns.org` (captured 20 Dec 2026).
@@ -10,15 +15,8 @@ Live site: `https://safegate-ai.duckdns.org` (captured 20 Dec 2026).
 | `result_en.png` | English result for `hidden_white.docx`: HIGH RISK 80, evidence and cleaned-copy card | Live scan, 20 Dec 2026 (used on slide 8) |
 | `result_ur.png` | Urdu RTL result for `hidden_white.docx`: HIGH RISK 80 with Urdu explanation, evidence and cleaned copy | Live scan, 20 Dec 2026 (used on slide 8) |
 | `cleaned_download.png` | Cleaned-copy card: **Download cleaned copy**, *Removed: hidden text*, **Re-check: NO THREATS FOUND** | Cropped from `result_en.png`; live download returned `200` (36,740 bytes), and the downloaded `.docx` had 0 white runs and no injection text |
-| `whatsapp_reply.png` | Real Twilio WhatsApp sandbox conversation: `Invoice.pdf` sent → SafeGate AI replies **HIGH RISK (90/100)** with reasons and what to do | Real phone screenshot supplied by the team, 20 Dec 2026 |
-
-## Real capture still needed (do not use mockups)
-
-| File to add | How to capture |
-|---|---|
-| `scoreboard.png` | On the live server (with `AUTO_ACCEPT_RULES=true` so the learned rule goes active), run a 13-sample warm-up round then a second round on `/scoreboard.html` so the chart shows detection rising; capture the page showing the chart, misses by technique and learned rule with FP=0 ✓. |
-
-A seeded local scoreboard and a rendered chat preview were previously removed because they were not authentic screenshots. After adding the real `scoreboard.png`, update this table, `docs/submission_bundle.md`, slide 8 if desired, and `tests/test_screenshots.py`.
+| `whatsapp_reply.png` | Real Twilio WhatsApp sandbox conversation: `Invoice.pdf` sent → SafeGate AI replies **HIGH RISK (90/100)** with reasons and what to do | Real phone screenshot supplied by the team, 20 Dec 2026; cropped to remove the Twilio sandbox join phrase and number |
+| `scoreboard.png` | Live Red Team scoreboard: 2 rounds, detection 92.3% → 100%, miss `RT_URDU_INJECTION`, learned-rules section empty | Real live capture from `https://safegate-ai.duckdns.org/scoreboard.html`, 20 Dec 2026. On round 1 the live Rule Agent LLM returned no valid rule (`no_proposal`), then round 2 caught all 13 with the LLM planner, so no learned rule was stored. |
 
 ## Still to do outside the repo (Drive)
 

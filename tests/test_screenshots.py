@@ -1,4 +1,4 @@
-"""Screenshot assets for issue #56: only real captures are committed; pending ones stay documented."""
+"""Screenshot assets for issue #56: all required screenshots are real captures."""
 
 from __future__ import annotations
 
@@ -7,8 +7,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "docs" / "screenshots"
-REAL_CAPTURES = ["home.png", "result_en.png", "result_ur.png", "cleaned_download.png", "whatsapp_reply.png"]
-PENDING_REAL = ["scoreboard.png"]
+REAL_CAPTURES = [
+    "home.png", "result_en.png", "result_ur.png", "cleaned_download.png",
+    "whatsapp_reply.png", "scoreboard.png",
+]
 
 
 def _png_size(path: Path) -> tuple[int, int]:
@@ -25,16 +27,10 @@ def test_real_captures_exist_and_are_non_trivial():
         assert w >= 400 and h >= 200, (name, w, h)
 
 
-def test_no_mock_or_seeded_screenshots_committed():
-    for name in PENDING_REAL:
-        assert not (SHOTS / name).exists(), f"{name} must be a real capture before it is committed"
-
-
-def test_screenshot_readme_documents_real_files_and_pending_ones():
+def test_screenshot_readme_documents_every_real_capture():
     readme = (SHOTS / "README.md").read_text(encoding="utf-8")
-    for name in REAL_CAPTURES + PENDING_REAL:
+    for name in REAL_CAPTURES:
         assert name in readme, name
-    assert "not authentic screenshots" in readme
-    assert "Real capture still needed" in readme
     assert "Anyone with the link can view" in readme
+    assert "Real captures" in readme
     assert (ROOT / "docs" / "submission_bundle.md").is_file()
