@@ -55,6 +55,18 @@ def cleaned_file(job_dir: Path) -> Path | None:
     return path if path.is_file() and not path.is_symlink() else None
 
 
+def flattened_file(job_dir: Path) -> Path | None:
+    """The optional maximum-safety image-only PDF written by disarm.py (#25)."""
+    path = job_dir / "flattened.pdf"
+    return path if path.is_file() and not path.is_symlink() else None
+
+
+def flattened_download_name(original: str | None) -> str:
+    """'Invoice.pdf' -> 'Invoice.flattened.pdf'."""
+    stem = (original or "").rsplit(".", 1)[0] if original and "." in original else (original or "")
+    return f"{stem}.flattened.pdf" if stem else "flattened.pdf"
+
+
 def download_name(original: str | None, ext: str) -> str:
     """'Invoice.docx' -> 'Invoice.cleaned.docx'. The stored name is already sanitized by intake."""
     stem = (original or "").rsplit(".", 1)[0] if original and "." in original else (original or "")
@@ -64,6 +76,7 @@ def download_name(original: str | None, ext: str) -> str:
 @router.get("/download/{job_id}")
 def download(
     job_id: str,
+    flatten: bool = False,
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> FileResponse:
@@ -74,6 +87,17 @@ def download(
         raise ApiError(404)
     if datetime.now(timezone.utc) - row.created_at > timedelta(minutes=settings.JOB_TTL_MINUTES):
         raise ApiError(404)
+
+    if flatten:
+        path = flattened_file(settings.jobs_dir / job_id)
+        if path is None:
+            raise ApiError(404)
+        return FileResponse(
+            path,
+            media_type="application/pdf",
+            filename=flattened_download_name(row.file_name),
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
 
     path = cleaned_file(settings.jobs_dir / job_id)
     if path is None:

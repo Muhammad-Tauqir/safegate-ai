@@ -72,3 +72,5 @@ input[type=number] { width: 90px; font: inherit; padding: 8px; border: 1px solid
 .status-active { color: var(--accent); font-weight: 600; }
 .status-pending { color: #b06000; font-weight: 600; }
 .status-rejected { color: var(--high); font-weight: 600; }
+.toggle-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .92rem; cursor: pointer; }
+.toggle-row input { width: 16px; height: 16px; }

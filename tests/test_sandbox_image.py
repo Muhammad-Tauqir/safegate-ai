@@ -533,6 +533,51 @@ def test_disarm_script_in_container(tmp_path, builder, output):
     assert (job / output).stat().st_size > 0
 
 
+def test_pdf_flatten_in_container_and_download_end_to_end(tmp_path, monkeypatch):
+    """#25 done-when: flattened PDF is generated, downloadable and opens."""
+    import io
+
+    import pikepdf
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import create_app
+    from app.sandbox_runner import set_runner
+    from tests import test_disarm
+
+    data = test_disarm.risky_pdf()
+    direct = tmp_path / "direct"
+    direct.mkdir()
+    job = make_job(direct, data, "x.pdf")
+    r = docker_run("-v", f"{job}:/job:rw", IMAGE, "python", "-I", "/app/disarm.py", "/job/input", "/job")
+    assert r.returncode == 0, r.stderr
+    report = json.loads((job / "disarm.json").read_text(encoding="utf-8"))
+    assert report["output"] == "cleaned.pdf" and report["flattened"] == "flattened.pdf"
+    flat_bytes = (job / "flattened.pdf").read_bytes()
+    assert flat_bytes.startswith(b"%PDF")
+    with pikepdf.open(io.BytesIO(flat_bytes)) as flat:
+        assert len(flat.pages) == 1
+        res = flat.pages[0].obj.get("/Resources")
+        assert not (res and res.get("/Font")), "flattened PDF must contain images, not fonts"
+        assert "/OpenAction" not in flat.Root and "/Names" not in flat.Root
+
+    tmp_path.chmod(0o777)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    get_settings.cache_clear()
+    set_runner(None)
+    try:
+        with TestClient(create_app(), raise_server_exceptions=False) as client:
+            body = client.post("/api/scan/file", files={"file": ("report.pdf", data)}).json()
+            assert body["disarm"]["available"] is True, body["disarm"]
+            rid = body["job_id"]
+            dl = client.get(f"/api/download/{rid}?flatten=1")
+            assert dl.status_code == 200 and dl.content.startswith(b"%PDF")
+            assert "flattened.pdf" in dl.headers["content-disposition"]
+    finally:
+        set_runner(None)
+        get_settings.cache_clear()
+
+
 # --- Evaluation scanner against the real image (#43) ------------------------
 
 def test_eval_sandbox_file_scanner_returns_scored_findings(tmp_path):
