@@ -1,8 +1,8 @@
 """Hidden text analyzer (specs.md 8.7; issue #21).
 
-Reads what the office analyzer left in ctx.shared (runs, comments, metadata, text parts),
-or a plain-text file's own text, and records what it hides in ctx.shared["hidden_segments"]
-for the injection check.
+Reads what the office and pdf analyzers left in ctx.shared (runs, comments, metadata, text
+parts, and PDF invisible text already in hidden_segments), or a plain-text file's own text,
+and records what it hides in ctx.shared["hidden_segments"] for the injection check.
 
 Findings:
   HIDDEN_TEXT_COLOR    white text (not on a dark highlight/shading) or hidden formatting
@@ -30,7 +30,7 @@ URL_RE = re.compile(r"\b(https?://|www\.)\S+", re.IGNORECASE)
 
 
 def run(ctx: Context) -> list[dict]:
-    segments: list[tuple[str, str]] = []
+    segments: list[tuple[str, str]] = list(ctx.shared.get("hidden_segments", []))
     findings = run_formatting(ctx, segments)
     findings += comment_findings(ctx, segments)
     findings += metadata_findings(ctx, segments)

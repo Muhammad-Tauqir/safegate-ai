@@ -136,7 +136,7 @@ class Context:
 #   "runs":            list[(location, text, props)]  docx runs; props: color, size_pt, vanish, shaded
 #   "comments":        list[(location, text)]   document comments
 #   "metadata":        list[(field, value)]     core properties (author, comments, keywords…)
-#   "hidden_segments": list[(location, text)]   set by hidden_text, read by injection
+#   "hidden_segments": list[(location, text)]   hidden text found by pdf/hidden_text, read by injection
 
 TEXT_MAX_CHARS = 2_000_000
 
