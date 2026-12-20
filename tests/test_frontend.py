@@ -57,6 +57,13 @@ def test_urdu_rtl_and_nastaliq_font():
     assert client.get("/fonts/NotoNastaliqUrdu-arabic.woff2").status_code == 200
 
 
+def test_pdf_flatten_toggle_is_wired_in_result_page():
+    result = (STATIC / "result.html").read_text(encoding="utf-8")
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "flatten-toggle" in result and "?flatten=1" in result
+    assert "flatten_pdf" in result and "flatten_pdf" in js
+
+
 def test_scoreboard_page_has_controls_charts_and_rules_table():
     html = (STATIC / "scoreboard.html").read_text(encoding="utf-8")
     for needed in ("sb-run", "sb-progress", "sb-line", "sb-bars", "sb-rules",

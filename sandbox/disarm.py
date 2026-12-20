@@ -23,7 +23,8 @@ part and total size, measured on the bytes actually read, not the zip headers.
 PDF (pikepdf): delete /OpenAction, /AA (document, pages, annotations, form fields),
 /Names/JavaScript, /Names/EmbeddedFiles, file attachment annotations, XFA, and
 annotation/field actions that run JavaScript or launch programs; then drop
-unreferenced resources.
+unreferenced resources. Also writes flattened.pdf (pdftoppm -> JPEG pages -> img2pdf
+image-only PDF, max 50 pages, #25) for the maximum-safety download option.
 
 Exit codes: 0 cleaned copy written, 1 failed, 2 bad arguments,
 3 type not supported.
@@ -36,7 +37,9 @@ import json
 import os
 import posixpath
 import re
+import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -472,6 +475,11 @@ def disarm_office(data: bytes) -> tuple[bytes, str, list[str]]:
 
 PDF_PAGES_MAX = 2000
 FIELDS_MAX = 10000
+# Flatten-to-images (#25): keep the docker sandbox within its 512 MB / 30 s / 64 MB /tmp limits.
+FLATTEN_MAX_PAGES = 50
+FLATTEN_DPI = 150
+FLATTEN_TIMEOUT_S = 15
+FLATTEN_OUTPUT = "flattened.pdf"
 
 
 def disarm_pdf(data: bytes) -> tuple[bytes, list[str]]:
@@ -562,6 +570,46 @@ def disarm_pdf(data: bytes) -> tuple[bytes, list[str]]:
     return out.getvalue(), removed
 
 
+def flatten_pdf(data: bytes, out_dir: Path) -> Path | None:
+    """Render every page to an image with pdftoppm, then rebuild an image-only PDF with img2pdf.
+
+    Returns the written path, or None when the PDF is too large or conversion tools fail.
+    Best effort: the normal cleaned.pdf is still offered if flattening is unavailable.
+    """
+    try:
+        import img2pdf
+        import pikepdf
+    except ImportError:
+        return None
+    try:
+        with pikepdf.open(io.BytesIO(data)) as pdf:
+            pages = len(pdf.pages)
+        if pages < 1 or pages > FLATTEN_MAX_PAGES:
+            return None
+        with tempfile.TemporaryDirectory(prefix="sgflatten-") as td:
+            src = Path(td) / "input.pdf"
+            src.write_bytes(data)
+            base = Path(td) / "page"
+            proc = subprocess.run(
+                ["pdftoppm", "-jpeg", "-r", str(FLATTEN_DPI), "-jpegopt", "quality=85",
+                 str(src), str(base)],
+                capture_output=True, timeout=FLATTEN_TIMEOUT_S,
+            )
+            if proc.returncode != 0:
+                return None
+            images = sorted(Path(td).glob("page-*.jpg"))
+            if not images:
+                return None
+            out_bytes = img2pdf.convert([str(p) for p in images])
+        if not isinstance(out_bytes, (bytes, bytearray)) or not out_bytes:
+            return None
+        out = out_dir / FLATTEN_OUTPUT
+        _write_atomic(out, bytes(out_bytes))
+        return out
+    except Exception:  # noqa: BLE001 - optional feature; never lose the normal cleaned copy
+        return None
+
+
 # --- entry point -------------------------------------------------------------
 
 
@@ -578,6 +626,10 @@ def disarm(input_path: Path, out_dir: Path) -> dict:
     output = f"cleaned.{ext}"
     _write_atomic(out_dir / output, cleaned)
     report = {"removed": removed, "output": output}
+    if ext == "pdf":
+        flat = flatten_pdf(cleaned, out_dir)
+        if flat is not None:
+            report["flattened"] = flat.name
     _write_atomic(out_dir / "disarm.json", json.dumps(report).encode("utf-8"))
     return report
 

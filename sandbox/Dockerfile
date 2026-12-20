@@ -13,9 +13,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # libmagic1: real file type from content (python-magic)
 # tesseract-ocr-urd: OCR for WhatsApp screenshots, English + Urdu (issue #40)
+# poppler-utils: pdftoppm for PDF flatten to images (issue #25)
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libmagic1 \
-      tesseract-ocr tesseract-ocr-eng tesseract-ocr-urd \
+      tesseract-ocr tesseract-ocr-eng tesseract-ocr-urd poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 
 # No compiler in the image: every package has prebuilt wheels for amd64 and arm64.

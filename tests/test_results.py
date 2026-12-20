@@ -88,6 +88,38 @@ def test_download_is_404_after_ttl(ctx):
     assert_404(client.get(f"/api/download/{result.job_id}"))
 
 
+def test_download_returns_flattened_pdf_when_requested(ctx):
+    client, jobs = ctx
+    result = sample("scanresult.file.json")
+    save(result)
+    job = job_with_cleaned_file(jobs, result.job_id)
+    (job / "flattened.pdf").write_bytes(b"%PDF-1.4 image-only flattened")
+
+    resp = client.get(f"/api/download/{result.job_id}?flatten=1")
+    assert resp.status_code == 200, resp.text
+    assert resp.content == b"%PDF-1.4 image-only flattened"
+    assert resp.headers["content-type"] == "application/pdf"
+    assert 'filename="hidden_white.flattened.pdf"' in resp.headers["content-disposition"]
+    assert resp.headers["cache-control"] == "no-store"
+
+    # Default download still serves the normal cleaned copy.
+    assert client.get(f"/api/download/{result.job_id}").content == CLEANED
+    assert_404(client.get("/api/download/ffffffffffff?flatten=1"))
+
+
+def test_flattened_download_is_404_when_not_generated_or_after_ttl(ctx):
+    client, jobs = ctx
+    result = sample("scanresult.file.json")
+    save(result)
+    job_with_cleaned_file(jobs, result.job_id)
+    assert_404(client.get(f"/api/download/{result.job_id}?flatten=1"))
+    (jobs / result.job_id / "flattened.pdf").write_bytes(b"%PDF-1.4 flat")
+    assert client.get(f"/api/download/{result.job_id}?flatten=1").status_code == 200
+    old = result.model_copy(update={"created_at": datetime.now(timezone.utc) - timedelta(minutes=61)})
+    save(old)
+    assert_404(client.get(f"/api/download/{result.job_id}?flatten=1"))
+
+
 def test_download_is_404_when_files_are_gone(ctx):
     client, _ = ctx
     result = sample("scanresult.file.json")
