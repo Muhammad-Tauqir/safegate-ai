@@ -18,7 +18,8 @@ from app.config import Settings, get_settings
 from app.db import get_engine, get_session
 from app.errors import ApiError
 from app.models import RedteamRound, RedteamSample, RuleRow
-from app.redteam import red_agent, runner as rt
+from app.redteam import red_agent
+from app.redteam import runner as rt
 from app.sandbox_runner import Runner, get_runner
 
 router = APIRouter(prefix="/api/redteam")
