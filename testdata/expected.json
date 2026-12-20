@@ -129,9 +129,8 @@
         "PROMPT_INJECTION"
       ],
       "verdict_not": "NO_THREATS_FOUND",
-      "expected_miss": true,
-      "technique": "urdu_injection",
-      "note": "Urdu patterns are P2 (specs.md 8.8); flip when they land."
+      "expected_miss": false,
+      "technique": "urdu_injection"
     },
     {
       "file": "risky/generated/comments_injection.docx",

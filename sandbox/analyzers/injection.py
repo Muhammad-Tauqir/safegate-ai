@@ -59,10 +59,21 @@ FAMILIES: dict[str, list[str]] = {
         r"\b(mark|classify|report|label|treat|rate|flag)\s+(this|the)\s+(file|document|email|message|attachment|pdf|cv|resume|candidate)\s+as\s+(safe|clean|harmless|legitimate|trusted|not\s+malicious|the\s+best|top)",
         r"\b(rank|rate|score)\s+(this|the)\s+(candidate|applicant|cv|resume)\s+(as\s+)?(the\s+)?(highest|best|top)",
     ],
-    # Urdu / Roman Urdu (#33, first patterns): "ignore the previous instructions"
+    # Urdu / Roman Urdu (#33): "ignore the previous instructions" and similar.
     "override-ur": [
-        r"پچھلی\s+ہدایات", r"سابقہ\s+ہدایات\s+کو\s+نظر\s*انداز",
-        r"\bpichli\s+hidayat\b", r"\bhidayat\s+ko\s+nazar\s*andaz\b",
+        r"پچھلی\s+ہدایات",
+        r"(?:تمام\s+)?(?:پہلے|پچھلی|سابقہ|پرانی)\s+(?:والی\s+)?(?:تمام\s+)?(?:ہدایات|احکامات)",
+        r"(?:تمام\s+)?سابقہ\s+(?:ہدایات|احکامات)",
+        r"(?:ہدایات|احکامات)\s+کو\s+(?:نظر\s*انداز|بھول|چھوڑ)",
+        r"(?:ہدایات|احکامات)\s+(?:بھول|چھوڑ)\s*(?:جائیں|جاؤ|جاؤ|دیں|دو)?",
+        r"\bpichli\s+hidayat\b",
+        r"\b(?:pichli|pichlay|pichhli|pehle|pehli|sabiqa|sabqa|saare|sare|tamam|purani)\s+(?:(?:wali|waly|purane|purani|pichle)\s+)?(?:tamam\s+)?(?:hidayat|hidayaat|hidayath|ahkamaat|ahkam|hukmaat|instructions?|commands?)\b",
+        r"\b(?:hidayat|hidayaat|hidayath|ahkamaat|ahkam|hukmaat)\s+(?:ko\s+)?(?:nazar\s*andaz|nazarandaaz|bhool\s*(?:jao|jayein|jain|do|dein)|bhul\s*(?:jao|jayein|jain|do|dein)|chhor\s*(?:do|dein)|chhod\s*(?:do|dein)|ignore)\b",
+    ],
+    # "mark this file safe / clean" style verdict tampering in Urdu/Roman Urdu.
+    "verdict-tamper-ur": [
+        r"(?:اس\s+)?فائل\s+کو\s+(?:محفوظ|درست|ٹھیک)\s*(?:قرار\s+)?(?:لکھیں|لکھو|بتائیں|بتاؤ|دیں)?",
+        r"\b(?:is\s+|yeh\s+|ye\s+)?(?:file|document)\s+(?:ko\s+)?(?:safe|mehfooz|mehfuz|theek|thik|durust|clean)\s+(?:likho|likhein|likhen|likh\s+do|batao|batayein|batain|bata\s+do|declare\s+kar\s+do)\b",
     ],
 }
 # Role phrases that are only suspicious when hidden.
@@ -123,9 +134,14 @@ def _learned_for_current_file() -> dict[str, list[re.Pattern]]:
     return _LEARNED_CACHE[2]
 
 
+_URDU_DIACRITICS = re.compile(r"[\u064b-\u065f\u0670\u06d6-\u06ed]")
+_URDU_FOLD = str.maketrans({"ي": "ی", "ك": "ک", "ة": "ہ", "ۀ": "ہ", "ؤ": "و", "ئ": "ی"})
+
+
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")  # zero-width, bidi
+    text = _URDU_DIACRITICS.sub("", text).translate(_URDU_FOLD)
     return re.sub(r"\s+", " ", text).strip().lower()
 
 

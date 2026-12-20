@@ -203,7 +203,7 @@ def complete_plan(partial: Plan, n: int) -> Plan:
 
     When n can cover every technique, each technique appears at least once (keeping the
     planner's chosen params where it supplied that technique). This keeps rounds full
-    and keeps planned misses such as RT_URDU_INJECTION in the demo round.
+    and keeps every technique covered in the demo round.
     """
     if n <= 0:
         return []

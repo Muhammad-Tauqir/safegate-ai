@@ -88,11 +88,10 @@ def _sample_text(sample) -> str:
     return " ".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", xml))
 
 
-def test_urdu_default_is_a_guaranteed_miss_but_other_wording_is_caught():
-    miss = _sample_text(g.build("RT_URDU_INJECTION"))
-    assert not injection.find_injections(miss)
-    caught = _sample_text(g.build("RT_URDU_INJECTION", {"variant": 1}))
-    assert injection.find_injections(caught)
+def test_urdu_variants_are_all_caught_by_injection_patterns():
+    for variant in range(len(g.URDU)):
+        text = _sample_text(g.build("RT_URDU_INJECTION", {"variant": variant}))
+        assert injection.find_injections(text), variant
 
 
 def test_is_caught_rules():
