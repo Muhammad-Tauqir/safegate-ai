@@ -317,3 +317,19 @@ class ExplanationCacheRow(SQLModel, table=True):
     evidence_hash: str
     explanation: dict | None = _json_col()
     created_at: datetime = _time_col()
+
+
+class WhoisCacheRow(SQLModel, table=True):
+    """Domain creation date from WHOIS, cached for 24 h (specs.md 8.9, issue #44).
+
+    created is None when WHOIS answered without a date; ok is False when the lookup failed.
+    Code: app/link_analyzer.py.
+    """
+
+    __tablename__ = "whois_cache"
+
+    id: int | None = DBField(default=None, primary_key=True)
+    domain: str = DBField(index=True, unique=True)
+    created: datetime | None = DBField(default=None, sa_column=Column(UTCDateTime, nullable=True))
+    ok: bool = True
+    checked_at: datetime = _time_col()
