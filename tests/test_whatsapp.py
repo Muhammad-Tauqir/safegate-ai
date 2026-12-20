@@ -78,10 +78,13 @@ def test_default_urdu_and_en_ur_switch_per_number(client):
     assert "زبان" in text_of(post(client, Body=""))
 
 
-def test_links_and_text_get_coming_soon(client):
+def test_links_are_checked_and_text_gets_coming_soon(client, monkeypatch):
+    from app import link_analyzer
+    monkeypatch.setattr(link_analyzer, "_python_whois", lambda d: None)
     post(client, Body="EN")
-    assert "Link checking" in text_of(post(client, Body="Claim now: https://easypaisa-reward.top/x"))
-    assert "Link checking" in text_of(post(client, Body="visit jazzcash-bonus.top today"))
+    reply = text_of(post(client, Body="Claim now: https://easypaisa-reward.top/x"))
+    assert "Verdict:" in reply and "NO THREATS" not in reply
+    assert "Verdict:" in text_of(post(client, Body="visit jazzcash-bonus.top today"))
     assert "Message checking" in text_of(post(client, Body="Aap ka inaam nikla hai, OTP bhejein"))
 
 

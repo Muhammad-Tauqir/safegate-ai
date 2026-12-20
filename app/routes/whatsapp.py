@@ -59,6 +59,31 @@ def process_media(params: dict[str, str], lang: str, settings: Settings, runner:
         return whatsapp.message("failed", lang)
 
 
+def process_link(url: str, lang: str, settings: Settings) -> str:
+    """Link analyzer -> reply text (issue #44)."""
+    from app.link_analyzer import BadUrl
+    try:
+        with Session(get_engine(settings.DB_URL)) as session:
+            result = orchestrator.scan_url(url, lang, session, settings)
+        return whatsapp.format_result(result, lang, settings)
+    except BadUrl:
+        return whatsapp.message("text_soon", lang)
+    except Exception:  # noqa: BLE001 - the sender must always get an answer
+        log.exception("whatsapp link scan failed")
+        return whatsapp.message("failed", lang)
+
+
+async def _reply_in_time(fn, args, sender: str, lang: str, settings: Settings) -> Response:
+    """Answer inline if the work finishes within REPLY_WAIT_S, else 'Scanning…' + REST later."""
+    loop = asyncio.get_running_loop()
+    fut = loop.run_in_executor(None, fn, *args)
+    try:
+        return _xml(await asyncio.wait_for(asyncio.shield(fut), whatsapp.REPLY_WAIT_S))
+    except asyncio.TimeoutError:
+        fut.add_done_callback(_send_later(sender, settings))
+        return _xml(whatsapp.message("scanning", lang))
+
+
 def _drop(job) -> None:
     if job is not None:
         shutil.rmtree(job.dir, ignore_errors=True)
@@ -98,17 +123,12 @@ async def webhook(request: Request, settings: Settings = Depends(get_settings),
 
     num_media = params.get("NumMedia", "0")
     if num_media.isdigit() and int(num_media) > 0:
-        loop = asyncio.get_running_loop()
-        fut = loop.run_in_executor(None, process_media, params, lang, settings, runner)
-        try:
-            text = await asyncio.wait_for(asyncio.shield(fut), whatsapp.REPLY_WAIT_S)
-            return _xml(text)
-        except asyncio.TimeoutError:
-            fut.add_done_callback(_send_later(sender, settings))
-            return _xml(whatsapp.message("scanning", lang))
+        return await _reply_in_time(process_media, (params, lang, settings, runner), sender, lang, settings)
 
     if not body.strip():
         return _xml(whatsapp.message("help", lang))
-    if whatsapp.looks_like_link(body):
-        return _xml(whatsapp.message("link_soon", lang))
+    from app.link_analyzer import find_urls
+    urls = find_urls(body, limit=1)
+    if urls:
+        return await _reply_in_time(process_link, (urls[0], lang, settings), sender, lang, settings)
     return _xml(whatsapp.message("text_soon", lang))
