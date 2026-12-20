@@ -22,7 +22,7 @@ sandbox/      Runs with NO network: file analyzers, disarm engine
   rules/      base/ (hand-written YARA) and learned/ (added by the Rule Agent)
 testdata/     risky/ (harmless risky-looking samples) and clean/ (normal files)
 scripts/      test data builder, evaluation, cleanup
-docs/         architecture diagram, submission description, screenshots
+docs/         architecture diagram (architecture.png), submission description, screenshots
 ```
 
 ## Setup
@@ -82,3 +82,4 @@ Keep port 8000 unpublished so only Caddy can set that header.
 
 - Never commit `.env` or any API key.
 - Windows Defender will quarantine EICAR test files and macro samples. Exclude your local `testdata/` folder from scanning, and build the EICAR string at runtime instead of writing it out in one piece in source files.
+ local `testdata/` folder from scanning, and build the EICAR string at runtime instead of writing it out in one piece in source files.
