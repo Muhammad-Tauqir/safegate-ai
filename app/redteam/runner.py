@@ -198,6 +198,48 @@ def start_round(session: Session) -> RedteamRound:
     return row
 
 
+def complete_plan(partial: Plan, n: int) -> Plan:
+    """Return exactly n valid cases, padding a partial planner result from plan_samples.
+
+    When n can cover every technique, each technique appears at least once (keeping the
+    planner's chosen params where it supplied that technique). This keeps rounds full
+    and keeps planned misses such as RT_URDU_INJECTION in the demo round.
+    """
+    if n <= 0:
+        return []
+    base = clean_plan(partial, n)
+    result: Plan = []
+    keys: set[tuple[str, int]] = set()
+    if n >= len(generators.TECHNIQUES):
+        seen_techniques: set[str] = set()
+        for technique, params in base:
+            if technique not in seen_techniques:
+                result.append((technique, params))
+                seen_techniques.add(technique)
+                keys.add((technique, params.get("variant", 0)))
+        for technique in generators.TECHNIQUES:
+            if technique not in seen_techniques:
+                params = {"variant": 0}
+                result.append((technique, params))
+                seen_techniques.add(technique)
+                keys.add((technique, 0))
+    for technique, params in base:
+        if len(result) >= n:
+            break
+        key = (technique, params.get("variant", 0))
+        if key not in keys:
+            result.append((technique, params))
+            keys.add(key)
+    for technique, params in plan_samples(n):
+        if len(result) >= n:
+            break
+        key = (technique, params.get("variant", 0))
+        if key not in keys:
+            result.append((technique, params))
+            keys.add(key)
+    return result[:n]
+
+
 def run_round(session: Session, settings: Settings, runner: Runner, round_row: RedteamRound,
               n: int = N_DEFAULT, planner: Planner | None = None,
               llm: Callable[[str, str, Settings], str] | None = None,
@@ -205,8 +247,7 @@ def run_round(session: Session, settings: Settings, runner: Runner, round_row: R
     """Run one round end to end and store it. `llm` is passed to the Rule Agent (tests)."""
     summary = RoundSummary(round_id=round_row.id,
                            started_at=round_row.started_at.isoformat() if round_row.started_at else "")
-    plan = clean_plan(planner(n), n) if planner else []
-    plan = plan or plan_samples(n)
+    plan = complete_plan(clean_plan(planner(n), n) if planner else [], n)
 
     learned = learned_yara_ids(session)
     built: list[generators.Sample] = []

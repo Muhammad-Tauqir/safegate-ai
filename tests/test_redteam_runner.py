@@ -73,6 +73,18 @@ def test_clean_plan_keeps_only_allowlisted_choices():
     assert rt.clean_plan("not a list", 5) == []
 
 
+def test_complete_plan_pads_partial_llm_plan_and_covers_all_techniques():
+    partial = [("RT_LEET", {"variant": 1})]
+    full = rt.complete_plan(partial, 13)
+    assert len(full) == 13
+    assert {t for t, _ in full} == set(generators.TECHNIQUES)
+    assert ("RT_LEET", {"variant": 1}) in full
+    assert all(p == {"variant": 0} for t, p in full if t != "RT_LEET")
+    small = rt.complete_plan(partial, 10)
+    assert len(small) == 10 and small[0] == ("RT_LEET", {"variant": 1})
+    assert rt.complete_plan([], 13) == rt.plan_samples(13)
+
+
 # --- a round with the fake sandbox --------------------------------------------
 
 
@@ -181,6 +193,27 @@ def test_round_end_to_end_and_scoreboard_updates(client):
     client.post("/api/redteam/round", json={"n": 13}, headers={"X-Admin-Token": TOKEN})
     rates = [x["detection_rate"] for x in client.get("/api/redteam/scoreboard").json()["rounds"]]
     assert rates[1] > rates[0]
+
+
+def test_round_endpoint_pads_partial_llm_plan_and_keeps_all_techniques(client, monkeypatch):
+    calls = []
+
+    def fake_plan(count, settings):
+        calls.append(count)
+        return [("RT_LEET", {"variant": 1})]
+
+    monkeypatch.setattr("app.routes.redteam.red_agent.plan_tests", fake_plan)
+    r = client.post("/api/redteam/round", json={"n": 13}, headers={"X-Admin-Token": TOKEN})
+    assert r.status_code == 202
+    assert calls == [13]
+    round_id = r.json()["round_id"]
+    status = client.get(f"/api/redteam/round/{round_id}").json()
+    assert status["status"] == "done" and status["samples"] == 13
+    assert {x["technique"] for x in status["results"]} == set(generators.TECHNIQUES)
+    leet = next(x for x in status["results"] if x["technique"] == "RT_LEET")
+    assert leet["params"] == {"variant": 1}
+    # The planned Urdu miss is still covered, so the Rule Agent learns and re-test rises.
+    assert status["detection_rate_after_retest"] > status["detection_rate"]
 
 
 def test_round_from_db_after_restart(client):
