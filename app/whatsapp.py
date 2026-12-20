@@ -8,7 +8,7 @@ From, Body, NumMedia, MediaUrl0, MediaContentType0 and:
 - media: downloads it from Twilio only (HTTPS, Twilio hosts, auth sent to
   api.twilio.com only, redirects checked hop by hop, size capped) and runs the
   normal file scan;
-- a link or plain text: the link analyzer (#44) / message analyzer (#45) are
+- a link: the link analyzer (#44); plain text: the message analyzer (#45) is
   not built yet, so the bot says so politely;
 - replies within Twilio's timeout: if a scan takes longer than REPLY_WAIT_S the
   webhook answers "Scanning…" and the result is sent later through the REST API.
@@ -45,9 +45,6 @@ AUTH_HOST = "api.twilio.com"
 MEDIA_HOST_SUFFIXES = (".twilio.com", ".twiliocdn.com")
 MEDIA_HOSTS = {"api.twilio.com", "media.twiliocdn.com", "mms.twiliocdn.com"}
 
-URL_RE = re.compile(r"(https?://|www\.)\S+|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|pk|net|org|top|xyz|info|io|co|me|app|link)\b(/\S*)?",
-                    re.IGNORECASE)
-
 # MediaContentType0 -> extension, so the file scan sees a claimed type like an upload.
 MIME_EXT = {
     "application/pdf": "pdf",
@@ -80,8 +77,6 @@ TEXT = {
         "lang_set": "🛡️ SafeGate AI\nReplies are now in English. Send UR for Urdu.",
         "help": ("🛡️ SafeGate AI\nForward me a file (PDF, Word, Excel, ZIP…) and I will check it "
                  "for hidden risks.\nSend EN or UR to change the language."),
-        "link_soon": ("🛡️ SafeGate AI\nLink checking on WhatsApp is coming soon. For now, please "
-                      "forward the file itself."),
         "text_soon": ("🛡️ SafeGate AI\nMessage checking on WhatsApp is coming soon. For now, please "
                       "forward a file."),
         "media_error": "🛡️ SafeGate AI\nI could not download that file. Please send it again.",
@@ -103,7 +98,6 @@ TEXT = {
         "lang_set": "🛡️ SafeGate AI\nاب جوابات اردو میں ہوں گے۔ انگریزی کے لیے EN بھیجیں۔",
         "help": ("🛡️ SafeGate AI\nکوئی فائل (PDF، Word، Excel، ZIP…) بھیجیں، میں اس میں چھپے خطرات "
                  "چیک کروں گا۔\nزبان بدلنے کے لیے EN یا UR بھیجیں۔"),
-        "link_soon": "🛡️ SafeGate AI\nواٹس ایپ پر لنک کی جانچ جلد آ رہی ہے۔ ابھی کے لیے فائل خود بھیجیں۔",
         "text_soon": "🛡️ SafeGate AI\nواٹس ایپ پر پیغام کی جانچ جلد آ رہی ہے۔ ابھی کے لیے فائل بھیجیں۔",
         "media_error": "🛡️ SafeGate AI\nفائل ڈاؤن لوڈ نہیں ہو سکی۔ براہ کرم دوبارہ بھیجیں۔",
         "too_large": "🛡️ SafeGate AI\nفائل بہت بڑی ہے (زیادہ سے زیادہ {mb} MB)۔",
@@ -219,10 +213,6 @@ def media_filename(content_type: str | None) -> str:
     mime = (content_type or "").split(";")[0].strip().lower()
     ext = MIME_EXT.get(mime)
     return f"whatsapp_file.{ext}" if ext else "whatsapp_file"
-
-
-def looks_like_link(body: str) -> bool:
-    return bool(URL_RE.search(body or ""))
 
 
 # --- replies ----------------------------------------------------------------------

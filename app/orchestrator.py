@@ -285,3 +285,31 @@ def scan_file(job: Job, session: Session, settings: Settings,
     save_scan(session, result)
     log.info("scan %s: %s %d in %.1f s", job.job_id, result.verdict, result.score, time.monotonic() - started)
     return result
+
+
+def scan_url(url: str, lang: str, session: Session, settings: Settings,
+             explain: Explain | None = None, **analyzer_kw) -> ScanResult:
+    """Link analyzer -> scoring -> explanation -> stored ScanResult (type=url; issue #44).
+
+    Raises link_analyzer.BadUrl for input that is not an http(s) link.
+    """
+    from app import link_analyzer
+    from app.explain_cache import url_key
+    from app.intake import new_job_id
+    from app.models import ScanType
+
+    started = time.monotonic()
+    report = link_analyzer.analyze_url(url, settings, session, **analyzer_kw)
+    scored = score_findings(report.findings, settings)
+    explanation = explain_cached(
+        session, url_key(report.info.input), lang, scored.verdict, scored.score, scored.findings,
+        lambda: _explain(explain or explainer.explain, scored.verdict, scored.score, scored.findings, lang),
+    )
+    result = ScanResult(
+        job_id=new_job_id(), type=ScanType.url, verdict=scored.verdict, score=scored.score,
+        findings=scored.findings, explanation=explanation, url=report.info,
+        checks_run=["link"], created_at=datetime.now(timezone.utc),
+    )
+    save_scan(session, result)
+    log.info("url scan %s: %s %d in %.1f s", result.job_id, result.verdict, result.score, time.monotonic() - started)
+    return result
