@@ -7,7 +7,8 @@ Upload these to the shared Google Drive folder and set **Anyone with the link ca
 | Slides | `docs/SafeGate_AI_Slides.pptx` (or its Google Slides link) | Ready |
 | PRD | `prd.md` (export PDF / Google Doc if preferred) | Ready |
 | Description | `docs/description.md` | Ready |
-| Screenshots | `docs/screenshots/home.png`, `result_en.png`, `result_ur.png`, `cleaned_download.png`, `scoreboard.png`, `whatsapp_reply.png` | Ready (WhatsApp is a labelled rendered preview; replace with phone capture if available) |
+| Screenshots — real captures | `docs/screenshots/home.png`, `result_en.png`, `result_ur.png`, `cleaned_download.png`, `whatsapp_reply.png` | Ready |
+| Screenshot — real capture needed | `docs/screenshots/scoreboard.png` (live two-round scoreboard) | **Pending — capture on live server** |
 | Demo script | `docs/demo_script.md` | Ready |
 | Video | link from #52 | Pending recording |
 | Live site | `https://safegate-ai.duckdns.org` | Live |
