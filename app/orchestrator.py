@@ -49,8 +49,11 @@ log = logging.getLogger("safegate.orchestrator")
 
 ANALYZE = ["python", "-I", "/app/analyze.py"]
 DISARM = ["python", "-I", "/app/disarm.py", "/job/input", "/job"]
+OCR = ["python", "-I", "/app/ocr.py", "/job/input", "/job/ocr.txt"]
 SANDBOX_JOB = "/job"  # where the job folder is mounted inside the container
 JSON_MAX_BYTES = 2 * 1024 * 1024  # evidence.json / disarm.json: anything bigger is not ours
+OCR_TEXT_MAX = 5000  # same cap as the message text API / message analyzer
+OCR_TEXT_BYTES = 64 * 1024
 FINDINGS_MAX = 200
 REMOVED_MAX = 10
 
@@ -128,6 +131,35 @@ def sandbox_failure(detail: str) -> Finding:
 
 def _short(value: object, limit: int = 100) -> str | None:
     return str(value)[:limit] if isinstance(value, str) and value else None
+
+
+def read_untrusted_text(path: Path, max_chars: int = OCR_TEXT_MAX) -> str | None:
+    """Text the sandbox wrote, or None if missing, a symlink, too big or unreadable."""
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > OCR_TEXT_BYTES:
+            return None
+        return path.read_text(encoding="utf-8", errors="replace")[:max_chars].strip()
+    except OSError:
+        return None
+
+
+def ocr_image(job: Job, runner: Runner, settings: Settings) -> str | None:
+    """Run OCR in the sandbox for a WhatsApp image. Returns text ('' if none) or None on failure.
+
+    The caller must hold a sandbox slot (orchestrator.sandbox_slot). OCR text is written to
+    <job>/ocr.txt and stays out of the frozen Evidence JSON contract.
+    """
+    result = runner.run(job.dir, OCR, "ocr")
+    if result.timed_out:
+        log.warning("ocr timed out after %.1f s", result.seconds)
+        return None
+    if result.returncode != 0:
+        log.warning("ocr exited %s: %s", result.returncode, result.stderr[-300:])
+        return None
+    text = read_untrusted_text(job.dir / "ocr.txt")
+    if text is None:
+        log.warning("ocr wrote no readable text file")
+    return text
 
 
 def parse_evidence(raw: object, base: FileInfo) -> tuple[FileInfo, list[Finding], list[str], bool]:

@@ -129,6 +129,71 @@ def test_slow_scan_replies_scanning_then_sends_result_by_rest(client, monkeypatc
     assert sent[0][0] == PHONE and "Verdict" in sent[0][1]
 
 
+def test_image_media_is_ocred_and_checked_by_message_analyzer(client, monkeypatch, sandbox):
+    media = "https://api.twilio.com/2010-04-01/Accounts/AC123/Messages/MM2/Media/ME2"
+    seen = {}
+
+    def fake_download(url, settings, client=None):
+        seen["url"] = url
+        return b"\x89PNG fake screenshot bytes"
+
+    scanned = {}
+
+    def fake_ocr(job_dir, argv):
+        from pathlib import Path
+        (Path(job_dir) / "ocr.txt").write_text(
+            "Mubarak ho! BISP lucky draw mein aap ka Rs. 25,000 inaam nikla hai. "
+            "Apna CNIC number aur OTP code bhejein. Within 24 hours account block ho jayega.",
+            encoding="utf-8",
+        )
+
+    monkeypatch.setattr(whatsapp, "download_media", fake_download)
+    sandbox.handlers["ocr"] = fake_ocr
+
+    # The message analyzer runs in-process; capture its findings via a small wrapper.
+    from app import orchestrator
+    real_scan_text = orchestrator.scan_text
+
+    def spy_scan_text(text, lang, session, settings, *a, **k):
+        result = real_scan_text(text, lang, session, settings, *a, **k)
+        scanned["result"] = result
+        return result
+
+    monkeypatch.setattr(orchestrator, "scan_text", spy_scan_text)
+    post(client, Body="EN")
+    r = post(client, NumMedia="1", MediaUrl0=media, MediaContentType0="image/jpeg")
+    body = text_of(r)
+    assert r.status_code == 200 and seen["url"] == media
+    assert "ocr" in sandbox.steps and "analyze" not in sandbox.steps
+    assert "Verdict:" in body and "NO THREATS" not in body
+    result = scanned["result"]
+    assert result.type == "text"
+    ids = {f.id for f in result.findings}
+    assert {"SCAM_CREDENTIAL_REQUEST", "SCAM_PRIZE", "SCAM_URGENCY"} <= ids
+    assert result.text is not None and result.text.length > 0
+
+
+def test_image_without_readable_text_gets_a_clear_reply(client, monkeypatch, sandbox):
+    from pathlib import Path
+    monkeypatch.setattr(whatsapp, "download_media", lambda url, settings, client=None: b"\x89PNG blank")
+    def fake_ocr(job_dir, argv):
+        (Path(job_dir) / "ocr.txt").write_text("", encoding="utf-8")
+
+    sandbox.handlers["ocr"] = fake_ocr
+    post(client, Body="EN")
+    body = text_of(post(client, NumMedia="1", MediaUrl0="https://api.twilio.com/x", MediaContentType0="image/png"))
+    assert "could not read any text" in body
+
+
+def test_image_ocr_failure_gets_a_friendly_reply(client, monkeypatch, sandbox):
+    from app.sandbox_runner import RunResult
+    monkeypatch.setattr(whatsapp, "download_media", lambda url, settings, client=None: b"\x89PNG broken")
+    sandbox.handlers["ocr"] = lambda d, a: RunResult(returncode=1, timed_out=False, seconds=0.1, stderr="bad image")
+    post(client, Body="EN")
+    body = text_of(post(client, NumMedia="1", MediaUrl0="https://api.twilio.com/x", MediaContentType0="image/png"))
+    assert "could not finish" in body
+
+
 def test_bad_media_url_gets_a_friendly_reply(client):
     post(client, Body="EN")
     r = post(client, NumMedia="1", MediaUrl0="https://evil.example.com/steal", MediaContentType0="application/pdf")
