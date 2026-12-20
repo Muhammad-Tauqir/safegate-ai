@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -433,6 +434,28 @@ def test_disarm_script_in_container(tmp_path, builder, output):
     report = json.loads((job / "disarm.json").read_text(encoding="utf-8"))
     assert report["output"] == output and report["removed"]
     assert (job / output).stat().st_size > 0
+
+
+# --- Evaluation scanner against the real image (#43) ------------------------
+
+def test_eval_sandbox_file_scanner_returns_scored_findings(tmp_path):
+    """scripts/eval.py's real file scanner uses the hardened image and app scoring."""
+    scripts = Path(__file__).resolve().parent.parent / "scripts"
+    sys.path.insert(0, str(scripts))
+    try:
+        import eval as eval_script
+    finally:
+        sys.path.remove(str(scripts))
+    from app.config import Settings
+    from app.sandbox_runner import DockerRunner
+
+    path = tmp_path / "report.pdf"
+    path.write_bytes(b"#!/bin/sh\necho harmless script\n")
+    settings = Settings()
+    obs = eval_script.scan_file_in_sandbox(path, settings, DockerRunner(settings))
+    assert "TYPE_MISMATCH" in obs.findings and "EXECUTABLE_CONTENT" in obs.findings
+    assert (obs.verdict, obs.score) == ("HIGH_RISK", 90)
+    assert obs.error is None
 
 
 # --- Clean test set in the real image (#42, specs.md 10) ----------------------
