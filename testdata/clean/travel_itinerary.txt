@@ -1,0 +1,20 @@
+Travel Itinerary (Sample)
+Traveler: Sana Khan
+Trip: Lahore to Islamabad, 4-6 April 2026
+
+Day 1 - Saturday, 4 April
+09:00  Depart from Example Terminal, Lahore
+13:30  Arrive at Sample Coach Station, Islamabad
+15:00  Check in at Example Guest House
+
+Day 2 - Sunday, 5 April
+10:00  Visit the Sample Museum
+14:00  Lunch at Example Cafe
+17:00  Walk in Sample Park
+
+Day 3 - Monday, 6 April
+11:00  Return coach to Lahore
+16:30  Arrive home
+
+Booking reference: SAMPLE-TRIP-001 (fictional)
+Emergency contact: +92 300 0000000 (placeholder)

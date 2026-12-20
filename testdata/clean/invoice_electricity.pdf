@@ -1,0 +1,78 @@
+%PDF-1.3
+%¿÷¢þ
+1 0 obj
+<< /Pages 2 0 R /Type /Catalog >>
+endobj
+2 0 obj
+<< /Count 1 /Kids [ 3 0 R ] /Type /Pages >>
+endobj
+3 0 obj
+<< /Contents 4 0 R /MediaBox [ 0 0 612 792 ] /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Type /Page >>
+endobj
+4 0 obj
+<< /Length 883 >>
+stream
+BT
+/F1 11 Tf
+72 720 Td
+(SAMPLE ELECTRIC SUPPLY) Tj
+0 -16 Td
+(Monthly Electricity Bill \(Sample\)) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Invoice number: EX-000000-2026-02) Tj
+0 -16 Td
+(Account number: EX-000000) Tj
+0 -16 Td
+(Customer name: Sana Khan) Tj
+0 -16 Td
+(Address: 12 Example Street, Lahore) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Billing period: 1 February 2026 - 28 February 2026) Tj
+0 -16 Td
+(Meter reading: 04200 to 04550) Tj
+0 -16 Td
+(Units used: 350) Tj
+0 -16 Td
+(Tariff: Sample Domestic) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Energy charges: Rs. 3,640) Tj
+0 -16 Td
+(Service charges: Rs. 210) Tj
+0 -16 Td
+(Government levy: Rs. 400) Tj
+0 -16 Td
+(Total payable: Rs. 4,250) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Due date: 20 March 2026) Tj
+0 -16 Td
+(Please pay through an authorised collection centre.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(This is a fictional sample bill for testing. No real account is represented.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /BaseFont /Helvetica /Subtype /Type1 /Type /Font >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000123 00000 n 
+0000000251 00000 n 
+0000001185 00000 n 
+trailer << /Root 1 0 R /Size 6 /ID [<9fa59bbe326e82923574a04c42dc2dd1><9fa59bbe326e82923574a04c42dc2dd1>] >>
+startxref
+1255
+%%EOF
