@@ -19,7 +19,7 @@ from app.config import STATIC_DIR, get_settings
 from app.db import dispose_engines, get_engine
 from app.errors import ERROR_CODES, ApiError, error_response
 from app.ratelimit import RateLimiter, is_scan_request, retry_after_header
-from app.routes import download, scan
+from app.routes import download, redteam, scan
 
 __all__ = ["ApiError", "app", "create_app"]
 
@@ -109,6 +109,7 @@ def create_app() -> FastAPI:
 
     app.include_router(scan.router)
     app.include_router(download.router)
+    app.include_router(redteam.router)
 
     # Static frontend last, so /api/* and /health are matched first.
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True, check_dir=False), name="static")
