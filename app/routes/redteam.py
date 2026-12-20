@@ -99,7 +99,6 @@ def scoreboard(session: Session = Depends(get_session)) -> dict:
             misses[s.technique] = misses.get(s.technique, 0) + 1
     rules = session.exec(select(RuleRow).where(RuleRow.source == "learned")
                          .order_by(RuleRow.id.desc())).all()
-    origins = rule_store.rule_techniques(session)
     latest = rounds[-1] if rounds else None
     return {
         "current": {
