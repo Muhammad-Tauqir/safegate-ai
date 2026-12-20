@@ -132,3 +132,30 @@ def test_prewarm_fails_on_template_and_retries_429(tmp_path, monkeypatch):
 
     assert run_prewarm(tmp_path, monkeypatch, handler) == 1
     assert len(calls) == 3  # one 429 retried, then en + ur
+
+
+def test_prewarm_splits_demo_folder_into_files_link_and_message(tmp_path, monkeypatch, capsys):
+    (tmp_path / "Invoice.pdf").write_bytes(b"MZ fake")
+    (tmp_path / "scam_link.txt").write_text("https://jazzcassh.com.pk/verify\n", encoding="utf-8")
+    (tmp_path / "scam_message.txt").write_text("Mubarak ho! OTP bhejein.\n", encoding="utf-8")
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = req.read()
+        if req.url.path == "/api/scan/file":
+            lang = "ur" if b'name="lang"\r\n\r\nur' in body else "en"
+        else:
+            lang = "ur" if b'"lang": "ur"' in body or b'"lang":"ur"' in body else "en"
+        seen.append((req.url.path, lang, body))
+        return httpx.Response(200, json={"verdict": "HIGH_RISK", "score": 90, "explanation": {"source": "llm"}})
+
+    real, transport = httpx.Client, httpx.MockTransport(handler)
+    monkeypatch.setattr(prewarm.httpx, "Client", lambda **kw: real(transport=transport, **kw))
+    assert prewarm.main([str(tmp_path)]) == 0
+    assert [(path, lang) for path, lang, _ in seen] == [
+        ("/api/scan/file", "en"), ("/api/scan/url", "en"), ("/api/scan/text", "en"),
+        ("/api/scan/file", "ur"), ("/api/scan/url", "ur"), ("/api/scan/text", "ur"),
+    ]
+    assert b"https://jazzcassh.com.pk/verify" in seen[1][2]
+    assert "OTP bhejein".encode() in seen[2][2]
+    assert "6/6 scans have a cached LLM explanation" in capsys.readouterr().out
