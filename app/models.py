@@ -275,6 +275,19 @@ class RuleRow(SQLModel, table=True):
     created_at: datetime = _time_col()
 
 
+class RuleOrigin(SQLModel, table=True):
+    """The Red Team technique a learned rule was proposed for (scoreboard, issue #37).
+
+    Kept in its own table so existing databases pick it up with create_all, without
+    altering the frozen `rules` columns (specs.md 6.4).
+    """
+
+    __tablename__ = "rule_origins"
+
+    name: str = DBField(primary_key=True)
+    technique: str
+
+
 class RedteamRound(SQLModel, table=True):
     __tablename__ = "redteam_rounds"
 
