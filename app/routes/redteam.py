@@ -19,7 +19,7 @@ from app.db import get_engine, get_session
 from app.errors import ApiError
 from app.models import RedteamRound, RedteamSample, RuleRow
 from app.redteam import red_agent
-from app.redteam import runner as rt
+from app.redteam import rule_store
 from app.redteam import runner as rt
 from app.sandbox_runner import Runner, get_runner
 
@@ -99,6 +99,7 @@ def scoreboard(session: Session = Depends(get_session)) -> dict:
             misses[s.technique] = misses.get(s.technique, 0) + 1
     rules = session.exec(select(RuleRow).where(RuleRow.source == "learned")
                          .order_by(RuleRow.id.desc())).all()
+    origins = rule_store.rule_techniques(session)
     latest = rounds[-1] if rounds else None
     return {
         "current": {

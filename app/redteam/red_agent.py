@@ -32,7 +32,7 @@ SYSTEM_PROMPT = """You are a red-team planner for SafeGate's own test environmen
 ONLY from this technique allowlist: {allowlist}. For each, propose harmless
 parameter variations (wording, language, placement) using only {{"variant": <non-negative int>}}.
 Never write code, never include real malware, exploits, or real brand phishing pages.
-Output ONLY a JSON object: {{"cases": [{{"technique": "...", "params": {{"variant": 0}}}}]}}, max {n} items."""
+Output ONLY JSON: [{{"technique": "...", "params": {{"variant": 0}}}}], max {n} items."""
 
 _LIST_KEYS = ("cases", "plan", "tests", "items", "samples")
 _llm_pool = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="red-llm")
