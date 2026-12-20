@@ -1,4 +1,4 @@
-"""Cleanup job (issue #10): job folders older than JOB_TTL_MINUTES go; the DB keeps hash + findings."""
+"""Cleanup job (issue #10): job folders older than JOB_TTL_MINUTES go; the DB keeps hash + findings, not names."""
 
 import json
 import os
@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app import db
 from app.config import get_settings
 from app.main import create_app
-from app.models import ScanResult
-from scripts.cleanup import cleanup, job_created_at, main
+from app.models import ScanResult, ScanRow
+from scripts.cleanup import REMOVED_NAME, cleanup, forget_names, job_created_at, main
 
 ROOT = Path(__file__).resolve().parent.parent
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
@@ -43,6 +43,26 @@ def make_job(jobs: Path, job_id: str, age_min: float | None, meta: bool = True) 
         created = (NOW - timedelta(minutes=age_min)).isoformat(timespec="seconds")
         (d / "meta.json").write_text(json.dumps({"job_id": job_id, "created_at": created}), encoding="utf-8")
     return d
+
+
+def contract_result(kind: str, job_id: str, created_at: datetime) -> ScanResult:
+    sample = json.loads((ROOT / "docs" / "contracts" / f"scanresult.{kind}.json").read_text(encoding="utf-8"))
+    sample["job_id"] = job_id
+    sample["created_at"] = created_at.isoformat()
+    return ScanResult.model_validate(sample)
+
+
+def save_result(result: ScanResult) -> None:
+    with Session(db.get_engine()) as s:
+        db.save_scan(s, result)
+
+
+def job_folder(data_dir: Path, result: ScanResult, created_at: datetime) -> Path:
+    job = data_dir / "jobs" / result.job_id
+    job.mkdir(parents=True)
+    (job / "input").write_bytes(b"secret bytes")
+    (job / "meta.json").write_text(json.dumps({"created_at": created_at.isoformat()}), encoding="utf-8")
+    return job
 
 
 def test_deletes_only_expired_jobs(tmp_path):
@@ -127,29 +147,123 @@ def test_missing_jobs_dir_is_fine(tmp_path):
 
 
 def test_expired_job_disappears_but_db_keeps_hash_and_findings(data_dir):
-    """Done-when of issue #10."""
-    sample = json.loads((ROOT / "docs" / "contracts" / "scanresult.file.json").read_text(encoding="utf-8"))
-    sample["job_id"] = "abcdef012345"
-    sample["created_at"] = (datetime.now(timezone.utc) - timedelta(minutes=61)).isoformat()
-    result = ScanResult.model_validate(sample)
-    with Session(db.get_engine()) as s:
-        db.save_scan(s, result)
-    job = data_dir / "jobs" / result.job_id
-    job.mkdir(parents=True)
-    (job / "input").write_bytes(b"secret bytes")
-    created = result.created_at.isoformat()
-    (job / "meta.json").write_text(json.dumps({"created_at": created}), encoding="utf-8")
+    """Done-when of issue #10: folder gone, DB keeps hash + findings, not the file name."""
+    old = datetime.now(timezone.utc) - timedelta(minutes=61)
+    result = contract_result("file", "abcdef012345", old)
+    save_result(result)
+    job = job_folder(data_dir, result, old)
 
     assert main([]) == 0
 
     assert not job.exists()
     with Session(db.get_engine()) as s:
         kept = db.load_scan(s, result.job_id)
+        row = s.exec(select(ScanRow).where(ScanRow.job_id == result.job_id)).first()
     assert kept is not None
     assert kept.file.sha256 == result.file.sha256
     assert kept.findings == result.findings
+    assert kept.file.name == REMOVED_NAME
+    assert row.file_name is None
     resp = TestClient(create_app()).get(f"/api/scan/{result.job_id}")
-    assert resp.status_code == 200 and resp.json()["file"]["sha256"] == result.file.sha256
+    body = resp.json()
+    assert resp.status_code == 200 and body["file"]["sha256"] == result.file.sha256
+    assert body["file"]["name"] == REMOVED_NAME and "hidden_white.docx" not in resp.text
+
+
+def test_recent_file_scan_keeps_its_name(data_dir):
+    now = datetime.now(timezone.utc)
+    result = contract_result("file", "abcdef012345", now)
+    save_result(result)
+    job = job_folder(data_dir, result, now)
+
+    assert main([]) == 0
+
+    assert job.exists()
+    with Session(db.get_engine()) as s:
+        kept = db.load_scan(s, result.job_id)
+    assert kept.file.name == "hidden_white.docx"
+
+
+def test_dry_run_keeps_names(data_dir, capsys):
+    old = datetime.now(timezone.utc) - timedelta(minutes=61)
+    result = contract_result("file", "abcdef012345", old)
+    save_result(result)
+    job = job_folder(data_dir, result, old)
+
+    assert main(["--dry-run"]) == 0
+
+    out = capsys.readouterr().out
+    assert "would delete 1" in out and "names removed 1" in out
+    assert job.exists()
+    with Session(db.get_engine()) as s:
+        kept = db.load_scan(s, result.job_id)
+    assert kept.file.name == "hidden_white.docx"
+
+
+def test_slow_scan_loses_its_name_in_the_same_run_as_its_folder(data_dir):
+    """The folder is aged from intake, the row from when the scan finished: still one run."""
+    now = datetime.now(timezone.utc)
+    old = now - timedelta(minutes=61)
+    result = contract_result("file", "abcdef012345", now)
+    save_result(result)
+    job = job_folder(data_dir, result, old)
+
+    assert main([]) == 0
+
+    assert not job.exists()
+    with Session(db.get_engine()) as s:
+        kept = db.load_scan(s, result.job_id)
+    assert kept.file.name == REMOVED_NAME
+
+
+def test_old_scan_whose_folder_is_already_gone_loses_its_name(data_dir):
+    old = datetime.now(timezone.utc) - timedelta(minutes=61)
+    result = contract_result("file", "abcdef012345", old)
+    save_result(result)
+
+    assert main([]) == 0
+
+    with Session(db.get_engine()) as s:
+        kept = db.load_scan(s, result.job_id)
+    assert kept.file.name == REMOVED_NAME
+
+
+def test_failed_folder_delete_keeps_the_name(data_dir, monkeypatch):
+    old = datetime.now(timezone.utc) - timedelta(minutes=61)
+    result = contract_result("file", "abcdef012345", old)
+    save_result(result)
+    job = job_folder(data_dir, result, old)
+
+    def refuse(*args, **kwargs):
+        raise OSError("busy")
+
+    monkeypatch.setattr("scripts.cleanup.shutil.rmtree", refuse)
+
+    assert main([]) == 1
+
+    assert job.exists()
+    with Session(db.get_engine()) as s:
+        kept = db.load_scan(s, result.job_id)
+    assert kept.file.name == "hidden_white.docx"
+
+
+def test_forget_names_is_idempotent_and_leaves_other_scan_types_alone(data_dir):
+    old = datetime.now(timezone.utc) - timedelta(minutes=61)
+    now = datetime.now(timezone.utc)
+    file_result = contract_result("file", "abcdef012345", old)
+    url_result = contract_result("url", "0f1e2d3c4b5a", old)
+    text_result = contract_result("text", "9a8b7c6d5e4f", old)
+    with Session(db.get_engine()) as s:
+        for r in (file_result, url_result, text_result):
+            db.save_scan(s, r)
+        assert forget_names(s, data_dir / "jobs", 60, now=now) == 1
+        assert forget_names(s, data_dir / "jobs", 60, now=now) == 0
+        file_kept = db.load_scan(s, file_result.job_id)
+        url_kept = db.load_scan(s, url_result.job_id)
+        text_kept = db.load_scan(s, text_result.job_id)
+    assert file_kept.file.name == REMOVED_NAME
+    assert url_kept.url == url_result.url
+    assert text_kept.text == text_result.text
 
 
 def test_runs_as_a_script_from_repo_root(data_dir):
