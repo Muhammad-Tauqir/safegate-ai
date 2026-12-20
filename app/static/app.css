@@ -36,10 +36,8 @@ header {
 }
 header a.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 750; font-size: 1.12rem; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
 header a.brand::before {
-  content: "SG"; display: inline-grid; place-items: center; width: 28px; height: 28px;
-  border-radius: 9px; background: linear-gradient(135deg, #2b7de9, #0b57d0);
-  color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .05em;
-  box-shadow: 0 2px 6px rgba(11, 87, 208, .28);
+  content: ""; display: inline-block; width: 30px; height: 30px; flex: 0 0 auto;
+  background: url("/logo.png") center / contain no-repeat;
 }
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: 16px;

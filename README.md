@@ -1,5 +1,9 @@
 # SafeGate AI
 
+<p align="center">
+  <img src="docs/brand/hero.png" alt="SafeGate AI — Web Upload and WhatsApp Bot for files, links and messages" width="720">
+</p>
+
 **An agentic security gateway for files, links, and messages.** Forward anything suspicious via Web UI or WhatsApp and receive an explained risk verdict in **Urdu** or **English**, plus a disarmed (cleaned) copy of the file.
 
 > Pak Angels GenAI & Agentic AI Training — Cohort 12 Mid-Term Hackathon (18–20 Dec 2026)
