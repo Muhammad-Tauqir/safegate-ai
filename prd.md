@@ -274,11 +274,11 @@ SafeGate AI is a quarantine that every suspicious file, link or message goes thr
 ## 9. User Flows
 
 ### Flow A: Web File Scan (P0)
-1. The user opens the site, selects Urdu and uploads `Invoice.pdf`.
+1. The user opens the site, selects Urdu and uploads hidden_white.docx.
 2. The file goes into the sandbox, which runs the checks.
-3. The scorer produces **High Risk (score 85)** from the evidence list.
+3. The scorer produces **High Risk (score 80)** from the evidence list (hidden text + prompt-injection findings).
 4. The explainer writes, in Urdu, why the file is risky and what to do.
-5. The user sees the verdict and clicks **"Download cleaned copy"** (re-scanned, no threats found).
+5. The user sees the verdict and clicks **"Download cleaned copy"** (disarmed, re-scanned, no high/critical findings remain).
 
 ### Flow B: WhatsApp (P1)
 1. The user forwards a file or link to the SafeGate number.
