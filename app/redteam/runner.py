@@ -154,6 +154,20 @@ def scan_sample(sample: generators.Sample, settings: Settings, runner: Runner) -
         shutil.rmtree(job_dir, ignore_errors=True)
 
 
+def blue_scan(sample: generators.Sample, settings: Settings, runner: Runner,
+              session: Session) -> tuple[str, list[str]]:
+    """Run the sample through the Blue path a user's input would take: a file goes to the
+    sandbox; a message (input_mode "message") goes to the message analyzer (#45), the way
+    a forwarded WhatsApp text does. No LLM review here, so rounds stay repeatable."""
+    if sample.input_mode == "message":
+        from app import message_analyzer
+        report = message_analyzer.analyze_message(sample.data.decode("utf-8", errors="replace"),
+                                                  settings, session, use_llm=False)
+        scored = score_findings(report.findings, settings)
+        return str(getattr(scored.verdict, "value", scored.verdict)), [f.id for f in scored.findings]
+    return scan_sample(sample, settings, runner)
+
+
 def learned_yara_ids(session: Session) -> set[str]:
     rows = session.exec(select(RuleRow).where(RuleRow.source == "learned", RuleRow.status == "active")).all()
     return {f"YARA_MATCH:{r.name}" for r in rows if r.kind == "yara"}
@@ -198,7 +212,7 @@ def run_round(session: Session, settings: Settings, runner: Runner, round_row: R
     built: list[generators.Sample] = []
     for technique, params in plan:
         sample = generators.build(technique, params)
-        verdict, ids = scan_sample(sample, settings, runner)
+        verdict, ids = blue_scan(sample, settings, runner, session)
         res = SampleResult(technique, sample.file_name, dict(sample.params or {}),
                            judge(sample, verdict, ids, learned), verdict, ids)
         built.append(sample)
@@ -232,7 +246,7 @@ def run_round(session: Session, settings: Settings, runner: Runner, round_row: R
     if went_live:
         learned = learned_yara_ids(session)
         for sample, res in missed:
-            verdict, ids = scan_sample(sample, settings, runner)
+            verdict, ids = blue_scan(sample, settings, runner, session)
             res.caught_after_retest = judge(sample, verdict, ids, learned)
 
     total = len(summary.results)

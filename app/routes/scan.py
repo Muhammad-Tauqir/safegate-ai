@@ -68,6 +68,21 @@ def scan_url(body: UrlRequest, settings: Settings = Depends(get_settings),
         raise ApiError(400, "bad_url", f"That is not a web link we can check: {exc}.") from None
 
 
+class TextRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    lang: Language = Language.en
+
+
+@router.post("/scan/text", response_model=ScanResult)
+def scan_text(body: TextRequest, settings: Settings = Depends(get_settings),
+              session: Session = Depends(get_session)) -> ScanResult:
+    """Check a forwarded message (issue #45; specs.md 8.10). Sync route: runs in a thread."""
+    if not body.text.strip():
+        raise ApiError(400, "empty_text", "The message is empty.")
+    lang = body.lang if isinstance(body.lang, str) else body.lang.value
+    return orchestrator.scan_text(body.text, lang, session, settings)
+
+
 @router.get("/scan/{job_id}", response_model=ScanResult)
 def get_scan(job_id: str, session: Session = Depends(get_session)) -> ScanResult:
     """A finished scan, rebuilt from the DB, so it survives restarts (issue #8)."""
