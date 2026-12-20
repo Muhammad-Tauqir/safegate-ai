@@ -1,6 +1,6 @@
 # SafeGate AI — Full Technical Specification
 
-> Version 1.0 · 18 Dec 2026 · Pak Angels GenAI Cohort 12 Mid-Term Hackathon
+> Version 1.1 (aligned with PRD v1.1) - 18 Dec 2026 - Pak Angels GenAI Cohort 12 Mid-Term Hackathon
 > Purpose: the single source of truth for building SafeGate AI. Every team member
 > (and any AI coding assistant) should read this before writing code.
 
@@ -870,21 +870,18 @@ Team.
 Solution & AI agents (250) · Technical details (200) · Innovation (125) ·
 Impact (125).
 
-**Google Drive (open access) contents:** video, description, README/GitHub link,
-diagram, live URL, screenshots, eval results. Test link in incognito.
+**Submission package (same list as PRD 15.3):** deployment link, code link (public GitHub repo + README), presentation slides link, PRD link, presentation video link. Google Drive (open access) may mirror: video, description, README/GitHub link, PRD, diagram, live URL, screenshots, eval results. Test every link in incognito.
 
 ---
 
-## 17. Demo Script (3 min)
+## 17. Demo Script (3 min demo segment; fits PRD 4.5 min video)
 
-1. (0:00) Problem hook — "One WhatsApp file… antivirus won't tell you why."
-2. (0:20) Upload `Invoice.pdf` → Urdu verdict: real type is different, evidence.
-3. (1:00) Upload `hidden_white.docx` → hidden AI instruction detected → note the
-   explanation was NOT fooled → download cleaned copy → open it.
-4. (1:40) Scoreboard → Run Round → misses shown (e.g. RT_LEET) → rule agent
-   proposes rule → validated FP=0 → re-test → detection % rises.
-5. (2:30) WhatsApp: forward scam link → Urdu reply.
-6. (2:50) Close — "SafeGate explains, disarms, and improves itself."
+1. (0:00-0:30) Problem hook - "One WhatsApp file... antivirus won't tell you why."
+2. (0:30-1:00) Solution: SafeGate AI (Blue checks, AI explains in EN/UR, disarm, Red vs Blue).
+3. (1:00-1:30) Upload hidden_white.docx -> Urdu verdict + evidence (hidden AI instruction) -> explanation is not fooled.
+4. (1:30-2:00) Download cleaned copy -> open it / show rescan has no high/critical findings.
+5. (2:00-2:30) Scoreboard -> Run Round -> missed case -> rule proposed/validated (FP=0) -> re-test detection rises.
+6. (2:30-3:00) WhatsApp: forward scam link/text -> Urdu reply. Close: "SafeGate explains, disarms, and improves itself."
 
 Pre-warm the server and cache demo files' explanations before presenting.
 
