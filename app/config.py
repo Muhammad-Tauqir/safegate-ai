@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     # Trusted clean fixtures the Rule Agent validates proposed rules against (#32).
     # The app Docker image copies testdata/clean here; env can point elsewhere locally.
     CLEAN_TESTDATA_DIR: Path = APP_DIR.parent / "testdata" / "clean"
+    # Base YARA rules bundled with the sandbox; GET /api/rules lists them (#58).
+    BASE_RULES_DIR: Path = APP_DIR.parent / "sandbox" / "rules" / "base"
 
     # Scoring (specs.md 8.11). Tune with scripts/eval.py; override as JSON in .env,
     # e.g. SCORE_WEIGHTS={"critical":50,"high":30,"medium":15,"low":5,"info":0}
