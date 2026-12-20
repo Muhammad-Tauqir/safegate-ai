@@ -18,13 +18,17 @@ in hidden text any role phrase counts.
 
 from __future__ import annotations
 
+import json
 import re
+import sys
 import unicodedata
+from pathlib import Path
 
 from analyzers.base import Context, finding, text_parts
 
 FINDINGS_MAX = 20
 SNIPPET_LEN = 80
+LEARNED_PATTERNS_PATH = Path(__file__).resolve().parent.parent / "rules" / "learned_patterns.json"
 
 _AI = r"(ai|a\.i\.|assistant|chatbot|bot|language model|llm|model|gpt|claude|gemini|copilot|system|reviewer|screener|scanner)"
 
@@ -67,6 +71,56 @@ HIDDEN_ONLY = {"role-loose": [r"\byou\s+are\s+(an?|the)\s+\w+", r"\bact\s+as\s+(
 _COMPILED = {fam: [re.compile(p, re.IGNORECASE) for p in pats] for fam, pats in FAMILIES.items()}
 _COMPILED_HIDDEN = {fam: [re.compile(p, re.IGNORECASE) for p in pats] for fam, pats in HIDDEN_ONLY.items()}
 _LEET = str.maketrans({"1": "i", "0": "o", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"})
+_LEARNED_CACHE: tuple[str, int, dict[str, list[re.Pattern]]] | None = None
+
+
+def load_learned_patterns(path: Path | str | None = None) -> dict[str, list[re.Pattern]]:
+    """Read accepted regex heuristics written by the Rule Agent (#32).
+
+    The file is mounted read-only at /app/rules/learned_patterns.json.  It holds a
+    JSON list (or {"patterns": [...]}) of {"family": str, "pattern": str}.  Bad
+    JSON or an invalid regex is skipped so a bad learned rule cannot stop the
+    built-in checks from running.
+    """
+    path = Path(path) if path is not None else LEARNED_PATTERNS_PATH
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if isinstance(data, dict):
+        data = data.get("patterns", [])
+    if not isinstance(data, list):
+        return {}
+    out: dict[str, list[re.Pattern]] = {}
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        family = item.get("family")
+        pattern = item.get("pattern")
+        if not isinstance(family, str) or not family.strip():
+            continue
+        if not isinstance(pattern, str) or not pattern or len(pattern) > 2000:
+            continue
+        try:
+            rx = re.compile(pattern, re.IGNORECASE)
+        except re.error as exc:
+            print(f"injection: skipping learned pattern {family!r}: {exc}", file=sys.stderr)
+            continue
+        out.setdefault(family.strip(), []).append(rx)
+    return out
+
+
+def _learned_for_current_file() -> dict[str, list[re.Pattern]]:
+    """Load learned patterns once per file version (each scan is a fresh process)."""
+    global _LEARNED_CACHE
+    try:
+        stat = LEARNED_PATTERNS_PATH.stat()
+        key = (str(LEARNED_PATTERNS_PATH), stat.st_mtime_ns)
+    except OSError:
+        return {}
+    if _LEARNED_CACHE is None or _LEARNED_CACHE[0] != key[0] or _LEARNED_CACHE[1] != key[1]:
+        _LEARNED_CACHE = (key[0], key[1], load_learned_patterns(LEARNED_PATTERNS_PATH))
+    return _LEARNED_CACHE[2]
 
 
 def normalize(text: str) -> str:
@@ -83,6 +137,11 @@ def find_injections(text: str, hidden: bool = False) -> list[tuple[str, str]]:
     if leet != norm:
         variants.append(leet)
     families = dict(_COMPILED, **(_COMPILED_HIDDEN if hidden else {}))
+    learned = _learned_for_current_file()
+    if learned:
+        families = {fam: list(pats) for fam, pats in families.items()}
+        for fam, pats in learned.items():
+            families.setdefault(fam, []).extend(pats)
     out = []
     for fam, patterns in families.items():
         for variant in variants:
