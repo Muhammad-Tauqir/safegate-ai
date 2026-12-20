@@ -10,7 +10,7 @@ Live site: `https://safegate-ai.duckdns.org` (captured 20 Dec 2026).
 | `result_en.png` | English result for `hidden_white.docx`: HIGH RISK 80, evidence and cleaned-copy card | Live scan, 20 Dec 2026 (used on slide 8) |
 | `result_ur.png` | Urdu RTL result for `hidden_white.docx`: HIGH RISK 80 with Urdu explanation, evidence and cleaned copy | Live scan, 20 Dec 2026 (used on slide 8) |
 | `cleaned_download.png` | Cleaned-copy card: **Download cleaned copy**, *Removed: hidden text*, **Re-check: NO THREATS FOUND** | Cropped from `result_en.png`; live download returned `200` (36,740 bytes), and the downloaded `.docx` had 0 white runs and no injection text |
-| `whatsapp_reply.png` | Real Twilio WhatsApp sandbox conversation: `Invoice.pdf` sent → SafeGate AI replies **HIGH RISK (90/100)** with reasons and what to do | Real phone screenshot supplied by the team, 20 Dec 2026 |
+| `whatsapp_reply.png` | Real Twilio WhatsApp sandbox conversation: `Invoice.pdf` sent → SafeGate AI replies **HIGH RISK (90/100)** with reasons and what to do | Real phone screenshot supplied by the team, 20 Dec 2026; cropped to remove the Twilio sandbox join phrase and number |
 
 ## Real capture still needed (do not use mockups)
 
