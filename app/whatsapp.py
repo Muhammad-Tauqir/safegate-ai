@@ -78,6 +78,7 @@ TEXT = {
         "help": ("🛡️ SafeGate AI\nForward me a file, a link or a suspicious message and I will check it "
                  "for risks.\nSend EN or UR to change the language."),
         "media_error": "🛡️ SafeGate AI\nI could not download that file. Please send it again.",
+        "ocr_empty": "🛡️ SafeGate AI\nI could not read any text in that image. Send a clearer screenshot of the message.",
         "too_large": "🛡️ SafeGate AI\nThat file is too large (max {mb} MB).",
         "busy": "🛡️ SafeGate AI\nThe scanner is busy. Please send the file again in a minute.",
         "failed": "🛡️ SafeGate AI\nThe scan could not finish. Please try again later.",
@@ -97,6 +98,7 @@ TEXT = {
         "help": ("🛡️ SafeGate AI\nکوئی فائل، لنک یا مشکوک پیغام بھیجیں، میں اس کے خطرات "
                  "چیک کروں گا۔\nزبان بدلنے کے لیے EN یا UR بھیجیں۔"),
         "media_error": "🛡️ SafeGate AI\nفائل ڈاؤن لوڈ نہیں ہو سکی۔ براہ کرم دوبارہ بھیجیں۔",
+        "ocr_empty": "🛡️ SafeGate AI\nاس تصویر میں کوئی متن نہیں پڑھ سکا۔ پیغام کا واضح اسکرین شاٹ بھیجیں۔",
         "too_large": "🛡️ SafeGate AI\nفائل بہت بڑی ہے (زیادہ سے زیادہ {mb} MB)۔",
         "busy": "🛡️ SafeGate AI\nاسکینر مصروف ہے۔ ایک منٹ بعد فائل دوبارہ بھیجیں۔",
         "failed": "🛡️ SafeGate AI\nاسکین مکمل نہیں ہو سکا۔ بعد میں دوبارہ کوشش کریں۔",
@@ -204,6 +206,11 @@ def download_media(url: str, settings: Settings, client: httpx.Client | None = N
     finally:
         if own:
             client.close()
+
+
+def is_image_media(content_type: str | None) -> bool:
+    """True for Twilio image media, which goes through OCR and the message analyzer (#40)."""
+    return (content_type or "").split(";", 1)[0].strip().lower().startswith("image/")
 
 
 def media_filename(content_type: str | None) -> str:

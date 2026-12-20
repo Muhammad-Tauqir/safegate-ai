@@ -59,6 +59,39 @@ def process_media(params: dict[str, str], lang: str, settings: Settings, runner:
         return whatsapp.message("failed", lang)
 
 
+def process_image(params: dict[str, str], lang: str, settings: Settings, runner: Runner) -> str:
+    """Screenshot -> OCR in the sandbox -> message analyzer -> reply (#40)."""
+    job = None
+    try:
+        data = whatsapp.download_media(params.get("MediaUrl0", ""), settings)
+        job = save_bytes(data, whatsapp.media_filename(params.get("MediaContentType0")), lang, settings)
+        with orchestrator.sandbox_slot(settings):
+            text = orchestrator.ocr_image(job, runner, settings)
+        if text is None:
+            return whatsapp.message("failed", lang)
+        if not text:
+            return whatsapp.message("ocr_empty", lang)
+        with Session(get_engine(settings.DB_URL)) as session:
+            result = orchestrator.scan_text(text, lang, session, settings)
+        return whatsapp.format_result(result, lang, settings)
+    except whatsapp.MediaTooLarge:
+        return whatsapp.message("too_large", lang, mb=settings.MAX_UPLOAD_MB)
+    except ApiError as exc:
+        if exc.status == 413:
+            return whatsapp.message("too_large", lang, mb=settings.MAX_UPLOAD_MB)
+        return whatsapp.message("media_error", lang)
+    except whatsapp.MediaError as exc:
+        log.warning("whatsapp media refused: %s", exc)
+        return whatsapp.message("media_error", lang)
+    except orchestrator.ScannerBusy:
+        return whatsapp.message("busy", lang)
+    except Exception:  # noqa: BLE001 - the sender must always get an answer
+        log.exception("whatsapp image scan failed")
+        return whatsapp.message("failed", lang)
+    finally:
+        _drop(job)
+
+
 def process_text(text: str, lang: str, settings: Settings) -> str:
     """Message analyzer (links inside included) -> reply text (issue #45)."""
     try:
@@ -134,6 +167,9 @@ async def webhook(request: Request, settings: Settings = Depends(get_settings),
 
     num_media = params.get("NumMedia", "0")
     if num_media.isdigit() and int(num_media) > 0:
+        content_type = params.get("MediaContentType0", "")
+        if whatsapp.is_image_media(content_type):
+            return await _reply_in_time(process_image, (params, lang, settings, runner), sender, lang, settings)
         return await _reply_in_time(process_media, (params, lang, settings, runner), sender, lang, settings)
 
     if not body.strip():
