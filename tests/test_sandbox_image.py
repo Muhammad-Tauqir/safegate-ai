@@ -665,8 +665,8 @@ def test_clean_test_set_scans_as_expected_in_container(tmp_path):
 
 # --- Red Team round end to end in the real sandbox (issue #31) ------------------
 
-def test_redteam_round_miss_learn_retest_detection_rises(tmp_path):
-    """Real sandbox: round -> Urdu missed -> Rule Agent rule (FP=0) -> re-test caught."""
+def test_redteam_round_catches_all_techniques_in_real_sandbox(tmp_path):
+    """Real sandbox: all file-mode techniques, including Urdu injection, are caught (#33)."""
     from sqlmodel import Session, SQLModel, create_engine
 
     from app.config import Settings
@@ -676,26 +676,21 @@ def test_redteam_round_miss_learn_retest_detection_rises(tmp_path):
     settings = Settings(_env_file=None, DATA_DIR=tmp_path / "data", AUTO_ACCEPT_RULES=True,
                         SANDBOX_TIMEOUT_S=60)
 
-    def fake_llm(system, user, settings):
-        return json.dumps({"kind": "regex", "name": "Urdu_Hidayaat_Bhool",
-                           "body": r"\bhidayaat\s+bhool\b", "rationale": "Roman Urdu phrase"})
-
     engine = create_engine(f"sqlite:///{(tmp_path / 'rt.db').as_posix()}")
     SQLModel.metadata.create_all(engine)
     try:
         with Session(engine) as session:
             from app.sandbox_runner import DockerRunner
             runner = DockerRunner(settings)
-            summary = rt.run_round(session, settings, runner, rt.start_round(session), n=13, llm=fake_llm)
-            second = rt.run_round(session, settings, runner, rt.start_round(session), n=13, llm=fake_llm)
+            summary = rt.run_round(session, settings, runner, rt.start_round(session), n=13)
+            second = rt.run_round(session, settings, runner, rt.start_round(session), n=13)
     finally:
         engine.dispose()
 
     by_tech = {r.technique: r for r in summary.results}
-    assert not by_tech["RT_URDU_INJECTION"].caught
-    assert by_tech["RT_URDU_INJECTION"].caught_after_retest is True
-    assert summary.detection_rate_after_retest > summary.detection_rate
-    assert second.detection_rate > summary.detection_rate
+    assert by_tech["RT_URDU_INJECTION"].caught is True
+    assert summary.detection_rate == 1.0 and summary.rules_added == 0
+    assert second.detection_rate == 1.0
 
 
 def test_ocr_reads_scam_screenshot_and_message_analyzer_flags_it(tmp_path):

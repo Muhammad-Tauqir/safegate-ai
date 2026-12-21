@@ -86,7 +86,7 @@ def test_load_expected_committed_ground_truth():
     assert gt.accept_stronger["PROMPT_INJECTION"] == ("PROMPT_INJECTION_HIDDEN",)
     by_name = {Path(c.file).name: c for c in gt.cases}
     assert by_name["eicar.txt"].required == ("YARA_MATCH:EICAR_Test_File",)
-    assert by_name["urdu_injection.docx"].expected_miss is True
+    assert by_name["urdu_injection.docx"].expected_miss is False
     assert by_name["scam_message.txt"].input_mode == "message"
     assert by_name["lookalike_link.txt"].input_mode == "link"
 
